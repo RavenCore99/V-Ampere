@@ -288,3 +288,15 @@ h1 { font-size: clamp(22px, 2.8vw, 34px); line-height: 1.1; letter-spacing: -.04
   .library-heading { flex-wrap: nowrap; }
   .library-heading h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
+
+.ambient { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; opacity: 0; filter: blur(clamp(8px, 1.5vw, 28px)); transform: scale(1.04); }
+.lit .ambient { opacity: .56; }
+.lit { --muted: #d2dce3; --chrome: rgb(9 14 27 / calc(.88 - var(--glass) * .12)); --panel: rgb(13 13 36 / calc(.88 - var(--glass) * .12)); }
+.lit .video-stage { background: transparent; }
+.lit .library-view, .lit .theater-heading, .lit .queue-panel { background: rgb(9 12 26 / .77); }
+.lit .theater-heading { padding-inline: 12px; border-radius: 8px; }
+.library-header > .artwork { flex: none; width: clamp(48px, 10vh, 96px); aspect-ratio: 1; }
+.library-header > .artwork img { object-fit: contain; }
+.library-header > .artwork + .library-heading { flex: 1; }
+.library-heading h1 { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.timeline .slider { touch-action: none; }

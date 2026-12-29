@@ -1,0 +1,141 @@
+.export-panel {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(760px, calc(100% - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 38px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--tool-bg, #151c24);
+  color: inherit;
+  box-shadow: 0 16px 45px #05080b80;
+}
+
+.export-panel::backdrop { background: #05090e77; }
+.export-content {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  max-height: inherit;
+  padding: 16px 22px 14px;
+}
+
+.export-header, .export-queue-heading, .export-destination, .export-footer, .export-actions, .export-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.export-header { margin-bottom: 10px; }
+.export-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: clamp(17px, 2.6vw, 22px);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -.025em;
+}
+
+.export-header h2 svg { color: var(--accent); flex: none; }
+.export-queue-heading h3, .export-settings h3 { font-weight: 650; }
+.export-queue-heading h3 span { margin-left: 4px; color: var(--accent); font-family: var(--mono); }
+.export-queue-heading .text-button,
+.export-destination .text-button,
+.export-footer .text-button { white-space: nowrap; flex: none; }
+.export-files, .export-empty { margin-top: 6px; border-top: 1px solid var(--line); }
+.export-empty { padding: 9px 0; color: var(--muted); }
+.export-files li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  border-bottom: 1px solid var(--line);
+}
+
+.export-files li > svg, .export-file-status { flex: none; color: var(--muted); }
+.export-file-status { font-size: 11px; font-family: var(--mono); }
+.export-file-status.error { color: #ff988d; }
+.app.light .export-file-status.error { color: #9b3029; }
+.export-filename { flex: 1; text-align: left; min-width: 0; padding-block: 5px; }
+.export-filename:hover { color: var(--accent); }
+.export-pagination { justify-content: end; color: var(--muted); font-size: 11px; }
+.export-pagination .icon-button, .export-files .icon-button { height: 27px; width: 28px; }
+
+.export-settings {
+  overflow: auto;
+  scrollbar-color: var(--muted) transparent;
+  scrollbar-width: thin;
+  padding-block: 9px;
+  border-top: 1px solid var(--line);
+}
+
+.export-detail {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-left: 2px solid var(--accent);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.export-fields {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 12px;
+  row-gap: 8px;
+  margin: 8px 0 9px;
+}
+
+.export-fields label {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  min-width: 0;
+}
+
+.export-fields :is(select, output) {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 8px;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--tool-field, #1b242d);
+}
+
+.export-fields output { align-content: center; }
+.app.light .export-fields select { color-scheme: light; }
+.export-destination { padding-top: 8px; border-top: 1px solid var(--line); }
+.export-destination > div, .export-summary { flex: 1; min-width: 0; }
+.export-destination p { color: var(--muted); }
+.export-filename, .export-destination p, .export-summary p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-footer { border-top: 1px solid var(--line); padding-top: 9px; }
+.export-summary { color: var(--muted); font-size: 11px; }
+.export-summary progress { width: 100%; height: 7px; accent-color: var(--accent); vertical-align: top; margin-top: 2px; }
+
+@media (max-width: 510px) {
+  .export-panel { width: calc(100% - 16px); }
+  .export-content { padding-inline: 12px; }
+  .export-fields { gap: 6px; }
+  .export-fields :is(select, output) { padding-inline: 4px; }
+}
+
+@media (max-height: 500px) {
+  .export-panel { max-height: calc(100dvh - 16px); }
+  .export-content { padding-block: 8px; }
+  .export-header { margin-bottom: 4px; }
+  .export-content .text-button { min-height: 29px; }
+}

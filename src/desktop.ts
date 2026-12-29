@@ -1,3 +1,6 @@
+import type {ExportRequest,ExportState} from './Export';
+import type {Settings} from './Equalizer';
+
 export interface MediaItem {
   path: string;
   title: string;
@@ -38,6 +41,16 @@ interface Frame {
 }
 
 interface Desktop {
+  pickExportFiles(): Promise<string[]>;
+  pickExportFolder(): Promise<string>;
+  startExport(request: ExportRequest): Promise<{ok:boolean;error?:string}>;
+  cancelExport(): Promise<void>;
+  onExportState(fn:(state: ExportState)=>void): ()=>void;
+  onSeeking(fn:()=>void): ()=>void;
+  onPCM(fn:(packet:{time:number; first:boolean; pcm:Int16Array})=>void): ()=>void;
+  onEQ(fn:(ok:boolean)=>void): ()=>void;
+  artColors(path:string): Promise<Uint8Array|null>;
+  equalizer(settings:Settings): void;
   action(name: 'minimize' | 'maximize' | 'close' | 'pin' | 'fullscreen' | 'mini'): void;
   open(folder: boolean): void;
   drop(files: File[]): void;

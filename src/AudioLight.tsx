@@ -1,0 +1,100 @@
+import {useEffect, useRef, useState} from 'react';
+import {desktop, initialPlayback} from './desktop';
+import {palette} from './colors';
+
+export function AudioLight({path,art}:{path?:string;art?:string}) {
+  const [colors,setColors] = useState(()=>palette());
+  const mesh = useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    let active=true;
+    setColors(palette());
+    if (path && art) desktop?.artColors(path).then(data=>{
+      if (active) setColors(palette(data));
+    }).catch(()=>{ /* A cover can disappear while the library is rescanning. */ });
+    return ()=>{active=false;};
+  },[path,art]);
+
+  useEffect(()=>{
+    if (!desktop) return;
+    const root=mesh.current!.parentElement!;
+    const speaker=root.querySelector<HTMLElement>('.speaker')!;
+    const bars=Array.from(root.querySelectorAll<HTMLElement>('.spectrum i'));
+    const layers=Array.from(mesh.current!.children) as HTMLElement[];
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let ctx:AudioContext|undefined, analyser:AnalyserNode;
+    const sources=new Set<AudioBufferSourceNode>();
+    const signal=new Float32Array(1024), bins=new Uint8Array(512);
+    let state=initialPlayback, stamp=0, frame=0, energy=0, scheduled=0;
+    function reset() {
+      for (const source of sources) source.stop();
+      sources.clear();
+      cancelAnimationFrame(frame);
+      scheduled=frame=energy=0;
+      speaker.style.setProperty('--energy','0');
+      bars.forEach(bar=>bar.style.transform='scaleY(.04)');
+    }
+    function animate() {
+      analyser.getFloatTimeDomainData(signal);
+      analyser.getByteFrequencyData(bins);
+      let sum=0;
+      for (const value of signal) sum+=value*value;
+      const level=Math.min(1,Math.sqrt(sum/signal.length)*8*state.volume/100);
+      energy+=(level-energy)*(level>energy ? .55 : .15);
+      speaker.style.setProperty('--energy',energy.toFixed(3));
+      if (!reduced.matches) {
+        const t=state.position+(performance.now()-stamp)/1000;
+        bars.forEach((bar,i)=>{
+          const from=Math.floor(480**(i/bars.length)), to=Math.ceil(480**((i+1)/bars.length));
+          let peak=0;
+          for(let j=from;j<to;j++) peak=Math.max(peak,bins[j]);
+          bar.style.transform='scaleY('+Math.max(.04,peak/255)+')';
+        });
+        layers.forEach((layer,i)=>{
+          const pulse=energy*.25+bins[3+i*8]/1500;
+          layer.style.transform='translate('+12*Math.cos(t*.38+i)+'%,'+10*Math.sin(t*.46+i)+'%) scale('+(1+pulse)+')';
+        });
+      }
+      frame=requestAnimationFrame(animate);
+    }
+    const offSeek=desktop.onSeeking(reset);
+    const offState=desktop.onState(next=>{
+      if (state.path!==next.path || next.paused || next.muted || !next.volume ||
+          Math.abs(next.position-state.position)>.55) reset();
+      state=next;
+      stamp=performance.now();
+    });
+    const offPCM=desktop.onPCM(({time,first,pcm})=>{
+      if (first) reset();
+      if (state.paused || state.muted || !state.volume) return;
+      if (!ctx) {
+        ctx=new AudioContext({sampleRate:24000});
+        analyser=ctx.createAnalyser();
+        analyser.fftSize=1024;
+        const sink=ctx.createGain();
+        sink.gain.value=0;
+        analyser.connect(sink).connect(ctx.destination);
+      }
+      if (ctx.state==='suspended') void ctx.resume();
+      const delay=time-state.position-(performance.now()-stamp)/1000;
+      if (delay<=-pcm.length/24000 || delay>.65) return;
+      const buffer=ctx.createBuffer(1,pcm.length,24000);
+      const data=buffer.getChannelData(0);
+      for(let i=0;i<data.length;i++) data[i]=pcm[i]/32768;
+      const source=ctx.createBufferSource();
+      source.buffer=buffer;
+      source.connect(analyser);
+      source.onended=()=>sources.delete(source);
+      sources.add(source);
+      // Keep adjacent packets contiguous. Correct clock drift at discontinuities.
+      const target=ctx.currentTime+delay;
+      const start=Math.abs(scheduled-target)<.04 ? scheduled : target;
+      scheduled=start+buffer.duration;
+      source.start(Math.max(ctx.currentTime,start),Math.max(0,ctx.currentTime-start));
+      if (!frame) frame=requestAnimationFrame(animate);
+    });
+    return ()=>{ offSeek(); offState(); offPCM(); reset(); void ctx?.close(); };
+  },[]);
+  return <div className="mesh" ref={mesh} aria-hidden="true" hidden={!path}>
+    {colors.map((color,i)=><i key={i} data-color={color} style={{backgroundImage:'radial-gradient(ellipse closest-side,'+color+', transparent)'}} />)}
+  </div>;
+}

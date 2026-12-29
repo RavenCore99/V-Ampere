@@ -35,7 +35,7 @@ static double number(mpv_handle* mp, const char* key) {
 }
 
 int main(int argc, char** argv) {
-    if (argc != 4 || argv[1][0] != '/') return 1;
+    if (argc != 5 || argv[1][0] != '/') return 1;
     auto mp = mpv_create();
     if (!mp) return 2;
     mpv_set_option_string(mp, "config", "no");
@@ -47,6 +47,10 @@ int main(int argc, char** argv) {
     mpv_set_option_string(mp, "volume", argv[2]);
     mpv_set_option_string(mp, "mute", argv[3]);
     if (std::getenv("V_AMPERE_TEST_AUDIO")) mpv_set_option_string(mp, "ao", "null");
+    if (*argv[4]) {
+        std::string af = std::string("lavfi=[") + argv[4] + "]";
+        if (mpv_set_option_string(mp, "af", af.c_str()) < 0) return 7;
+    }
     if (mpv_initialize(mp) < 0) return 3;
     mpv_render_context* renderer = nullptr;
     mpv_render_param init[] = {
@@ -56,7 +60,8 @@ int main(int argc, char** argv) {
     mpv_render_context_set_update_callback(renderer, notify, nullptr);
     const char* load[] = {"loadfile", argv[1], nullptr};
     if (mpv_command_async(mp, 0, load) < 0) return 5;
-    std::string pending;
+    std::cout.precision(15);
+    std::string pending, seek_target;
     std::vector<uint8_t> pixels;
     int size[2] = {};
     bool ready = false, credit = true, dirty = false, running = true;
@@ -75,10 +80,14 @@ int main(int argc, char** argv) {
                 if (cmd == "ack") { credit = true; continue; }
                 else if (cmd == "toggle") mpv_command_string(mp, "cycle pause");
                 else if (cmd == "mute") mpv_command_string(mp, "cycle mute");
+                else if (cmd.starts_with("eq ")) {
+                    std::string af = cmd.size() == 3 ? "" : "lavfi=[" + cmd.substr(3) + "]";
+                    int result = mpv_set_property_string(mp, "af", af.c_str());
+                    std::cout << (result < 0 ? "eq-error" : "eq-ok") << std::endl;
+                }
                 else if (cmd.starts_with("volume ")) mpv_set_property_string(mp, "volume", cmd.c_str()+7);
                 else if (cmd.starts_with("seek ")) {
-                    const char* args[] = {"seek", cmd.c_str()+5, "absolute+exact", nullptr};
-                    mpv_command_async(mp, 1, args);
+                    seek_target = cmd.substr(5);
                 }
                 next = 0;
             }
@@ -87,6 +96,10 @@ int main(int argc, char** argv) {
             auto ev = mpv_wait_event(mp, 0);
             if (ev->event_id == MPV_EVENT_NONE) break;
             if (ev->event_id == MPV_EVENT_FILE_LOADED) ready = true;
+            if (ev->event_id == MPV_EVENT_SEEK) {
+                std::cout << "seeking" << std::endl;
+                next = 0;
+            }
             if (ev->event_id == MPV_EVENT_VIDEO_RECONFIG) {
                 double w = number(mp, "dwidth"), h = number(mp, "dheight");
                 if (w > 0 && h > 0) {
@@ -106,6 +119,12 @@ int main(int argc, char** argv) {
             if (ev->event_id == MPV_EVENT_SHUTDOWN) running = false;
         }
         if (!running) break;
+        // Keep the latest request through startup. libmpv rejects seeks before FILE_LOADED.
+        if (ready && !seek_target.empty()) {
+            const char* args[] = {"seek", seek_target.c_str(), "absolute+exact", nullptr};
+            mpv_command_async(mp, 1, args);
+            seek_target.clear();
+        }
         if (redraw.exchange(false) && (mpv_render_context_update(renderer) & MPV_RENDER_UPDATE_FRAME))
             dirty = true;
         if (dirty && credit && !pixels.empty()) {
@@ -125,8 +144,10 @@ int main(int argc, char** argv) {
             int paused = 0, mute = 0;
             mpv_get_property(mp, "pause", MPV_FORMAT_FLAG, &paused);
             mpv_get_property(mp, "mute", MPV_FORMAT_FLAG, &mute);
+            int64_t audio_index = -1;
+            mpv_get_property(mp, "current-tracks/audio/ff-index", MPV_FORMAT_INT64, &audio_index);
             std::cout << "time " << number(mp, "time-pos") << ' ' << number(mp, "duration")
-                      << ' ' << paused << ' ' << number(mp, "volume") << ' ' << mute << std::endl;
+                      << ' ' << paused << ' ' << number(mp, "volume") << ' ' << mute << ' ' << audio_index << std::endl;
             next = mpv_get_time_us(mp) + 120000;
         }
     }

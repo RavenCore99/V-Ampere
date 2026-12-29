@@ -1,5 +1,6 @@
+import { ambientLight } from './ambient';
 import {
-  AudioLines, ChevronDown, ChevronUp, Clapperboard, Disc3, Film, FolderOpen, FolderPlus,
+  Sun, Moon, SlidersVertical, FileOutput, AudioLines, ChevronDown, ChevronUp, Clapperboard, Disc3, Film, FolderOpen, FolderPlus,
   Layers, ListMusic, Maximize, Maximize2, Minimize, Minus, Music2,
   Pause, PictureInPicture2, Pin, Play, Plus, Repeat, Repeat1, Search, Shuffle,
   SkipBack, SkipForward, Square, SquareMinus, Volume2, VolumeX, X,
@@ -10,7 +11,12 @@ import cover from '../assets/brand/cover.png';
 import logo from '../assets/brand/logo.png';
 import { basename, desktop, initialPlayback, type Library, type MediaItem, time } from './desktop';
 import { usePages } from './pages';
+import {AudioLight} from './AudioLight';
+import {Equalizer} from './Equalizer';
+import {Export} from './Export';
 import './style.css';
+import './themes.css';
+import './phase3.css';
 
 type View = 'tracks' | 'albums' | 'videos' | 'theater';
 type Loop = 'off' | 'all' | 'one';
@@ -45,12 +51,19 @@ function App() {
   const [album, setAlbum] = useState<string | null>(null);
   const [queue, setQueue] = useState<string[]>([]);
   const [showQueue, setShowQueue] = useState(false);
-  const [panel, setPanel] = useState<'glass' | 'folders' | null>(null);
+  const [panel, setPanel] = useState<'glass' | 'folders' | 'eq' | 'export' | null>(null);
+  const [sidebar,setSidebar] = useState(false);
+  const [lightMode,setLightMode] = useState(()=>localStorage.getItem('amp-theme')==='light');
+  function toggleTheme() {
+    localStorage.setItem('amp-theme',lightMode?'dark':'light');
+    setLightMode(!lightMode);
+  }
   const [glass, setGlass] = useState(() => Number(localStorage.getItem('amp-glass') ?? '45'));
   const [shuffle, setShuffle] = useState(false);
   const [loop, setLoop] = useState<Loop>('off');
   const [dragging, setDragging] = useState(false);
   const [scrubbing, setScrubbing] = useState<number | null>(null);
+  const ambient = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const handledEnd = useRef('');
@@ -58,18 +71,28 @@ function App() {
 
   useEffect(() => {
     if (!desktop) return;
+    const light = ambientLight(ambient.current!, canvas.current!);
+    let path = '';
     const listeners = [
+      light.dispose,
+      desktop.onSeeking(light.reset),
       desktop.onLibrary(setLibrary),
-      desktop.onState(setPlayback),
+      desktop.onState(state => {
+        if (path !== state.path || state.error) light.reset();
+        path = state.path;
+        setPlayback(state);
+      }),
       desktop.onFrame(({ width, height, rgba }) => {
         const target = canvas.current;
         if (!target || !width || !height || rgba.byteLength !== width * height * 4) return;
+        const resized = target.width !== width || target.height !== height;
         if (target.width !== width) target.width = width;
         if (target.height !== height) target.height = height;
         const context = target.getContext('2d', { alpha: false });
         if (context) {
           const pixels = new Uint8ClampedArray(rgba.buffer as ArrayBuffer, rgba.byteOffset, rgba.byteLength);
           context.putImageData(new ImageData(pixels, width, height), 0, 0);
+          light.frame(rgba, resized);
         }
       }),
     ];
@@ -80,7 +103,7 @@ function App() {
   const active = library.items.find(item => item.path === playback.path);
   const activeTitle = active?.title || (playback.path ? basename(playback.path) : 'Sin reproducción');
   const isVideo = active?.kind === 'video';
-  const showTheater = view === 'theater' || (playback.fullscreen && isVideo);
+  const showTheater = view === 'theater';
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const filtered = library.items.filter(item =>
     [item.title, item.artist, item.album, item.codec, basename(item.path)].join(' ').toLocaleLowerCase().includes(normalizedQuery));
@@ -94,6 +117,7 @@ function App() {
   const currentIndex = availableQueue.indexOf(playback.path);
 
   function switchView(destination: View) {
+    setSidebar(false);
     setView(destination);
     setAlbum(null);
     setPanel(null);
@@ -153,6 +177,7 @@ function App() {
   }
 
   function seek(position: number) {
+    if (playback.ended && playback.path) desktop?.play(playback.path);
     desktop?.control('seek', Math.max(0, Math.min(playback.duration, position)));
   }
 
@@ -164,6 +189,15 @@ function App() {
         if (panel) setPanel(null);
         else if (playback.fullscreen) desktop?.action('fullscreen');
         else if (showQueue) setShowQueue(false);
+        return;
+      }
+      if (panel==='eq' || panel==='export') {
+        if ((event.ctrlKey || event.metaKey) && key==='r') event.preventDefault();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && key === 'r') {
+        event.preventDefault();
+        if (innerHeight>395) setPanel('export');
         return;
       }
       if ((event.ctrlKey || event.metaKey) && key === 'o') {
@@ -221,11 +255,19 @@ function App() {
   const countLabel = view === 'albums' && album === null ? 'álbumes' : view === 'videos' ? 'videos' : 'pistas';
   const position = scrubbing ?? playback.position;
   const displayDuration = playback.duration || active?.duration || 0;
+  function pointerTime(event: React.PointerEvent<HTMLInputElement>) {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const fraction = (event.clientX - left - 5.5) / Math.max(1, width - 11);
+    return Math.max(0, Math.min(1, fraction)) * displayDuration;
+  }
   const RepeatIcon = loop === 'one' ? Repeat1 : Repeat;
   const VolumeIcon = playback.muted || !playback.volume ? VolumeX : Volume2;
-  const title = album && view === 'albums' ? items[0]?.album ?? 'Álbumes' : views[view].label;
+  const selectedAlbum = album && view === 'albums' ? library.items.filter(item => albumKey(item) === album) : [];
+  const portrait = selectedAlbum.find(item => item.art) ?? selectedAlbum[0];
+  const title = album && view === 'albums' ? portrait?.album ?? 'Álbumes' : views[view].label;
 
-  return <div className={`app ${playback.fullscreen ? 'is-fullscreen' : ''} ${showQueue ? 'queue-open' : ''}`}
+  const lit = playback.path && !playback.error && !playback.ended;
+  return <div className={`app ${lightMode?'light':''} ${lit ? (isVideo?'lit':'lit audio-lit') : ''} ${playback.fullscreen ? 'is-fullscreen' : ''} ${showQueue ? 'queue-open' : ''}`}
     style={{ '--glass': glass / 100 } as CSSProperties}
     onDragEnter={event => {
       if (!event.dataTransfer.types.includes('Files')) return;
@@ -238,6 +280,9 @@ function App() {
       <div className="wordmark"><img src={logo} alt="" /><span>V–AMPERE</span></div>
       <div className="titlebar-path"><span>Biblioteca local</span><span className="titlebar-path-slash">/</span><span>{showTheater ? 'Reproducción' : title}</span></div>
       <div className="window-actions" onDoubleClick={event => event.stopPropagation()}>
+        <IconButton className="icon-button studio-action" label="Ecualizador" onClick={()=>setPanel('eq')}><SlidersVertical size={15}/></IconButton>
+        <IconButton className="icon-button studio-action" label="Convertir" title="Convertir (Ctrl+R)" onClick={()=>setPanel('export')}><FileOutput size={15}/></IconButton>
+        <IconButton label={lightMode?'Modo oscuro':'Modo claro'} onClick={toggleTheme}>{lightMode?<Moon size={16}/>:<Sun size={16}/>}</IconButton>
         <IconButton label="Ajustar cristal" aria-pressed={panel === 'glass'} onClick={() => setPanel(panel === 'glass' ? null : 'glass')}><Layers size={15} /></IconButton>
         <IconButton label="Siempre encima" aria-pressed={playback.pinned} onClick={() => desktop?.action('pin')}><Pin size={15} /></IconButton>
         <IconButton label="Modo compacto" onClick={() => desktop?.action('mini')}><PictureInPicture2 size={16} /></IconButton>
@@ -254,8 +299,9 @@ function App() {
       <div className="range-labels"><span>Mate</span><span>Cristal</span></div>
     </section>}
 
-    <div className={`workspace ${showTheater ? 'show-theater' : ''}`}>
-      <aside className="sidebar">
+    <div className={`workspace ${sidebar?'sidebar-open':''} ${showTheater ? 'show-theater' : ''}`}>
+      <button className="sidebar-reveal" aria-label="Mostrar navegación" onClick={()=>setSidebar(!sidebar)}/>
+      <aside className="sidebar" onMouseLeave={()=>setSidebar(false)}>
         <div>
           <p className="navigation-label">BIBLIOTECA</p>
           <nav aria-label="Biblioteca">
@@ -279,6 +325,7 @@ function App() {
 
       <main className="library-view" hidden={showTheater}>
         <div className="library-header">
+          {portrait && <Artwork item={portrait} />}
           <div className="library-heading">
             {album && view === 'albums' && <button className="back-link" onClick={() => setAlbum(null)}>‹ Álbumes</button>}
             <h1>{title}</h1>
@@ -310,7 +357,7 @@ function App() {
         <div className="page-area" ref={pages.area}>
         {!library.items.length && !query && view==='tracks' ? null : view === 'albums' && album === null ? (
           albums.size ? <div className="media-grid">{Array.from(albums).slice(pages.start,pages.end).map(([key, group]) => <button className="media-tile" key={key} onClick={() => setAlbum(key)}>
-            <Artwork item={group[0]} /><strong>{group[0].album}</strong><span>{group[0].artist || `${group.length} pistas`}</span>
+            <Artwork item={group.find(item => item.art) ?? group[0]} /><strong>{group[0].album}</strong><span>{group[0].artist || `${group.length} pistas`}</span>
           </button>)}</div> : <Empty icon={Disc3} title={query ? 'No hay álbumes que coincidan' : 'Aún no hay álbumes'} />
         ) : view === 'videos' ? (
           videos.length ? <div className="media-grid videos-grid">{videos.slice(pages.start,pages.end).map(item => <article className="media-tile video-tile" key={item.path}>
@@ -339,6 +386,7 @@ function App() {
       <main className="theater-view" hidden={!showTheater}>
         <div className="theater-heading"><h1>{activeTitle}</h1><IconButton label={playback.fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} onClick={() => desktop?.action('fullscreen')}>{playback.fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}</IconButton></div>
         <div className={`media-stage ${isVideo ? 'video-stage' : 'audio-stage'}`} onDoubleClick={() => desktop?.action('fullscreen')}>
+          <div className="spectrum" hidden={isVideo || !playback.path} aria-hidden="true">{Array.from({length:32},(_,i)=><i key={i}/>)}</div>
           <canvas id="video-frame" ref={canvas} hidden={!isVideo} aria-label="Video en reproducción" />
           {!isVideo && (playback.path ? <Artwork item={active} /> : <Empty icon={Clapperboard} title="Sin reproducción"><button className="text-button primary" onClick={() => desktop?.open(false)}><FolderOpen size={16} />Abrir archivo</button></Empty>)}
         </div>
@@ -378,9 +426,22 @@ function App() {
         <div className="timeline">
           <time>{time(position)}</time>
           <Slider label="Posición de reproducción" min={0} max={displayDuration || 1} step={0.1} value={Math.min(position, displayDuration)} fill={displayDuration ? position / displayDuration * 100 : 0} disabled={!displayDuration}
-            onPointerDown={() => setScrubbing(playback.position)}
-            onChange={event => scrubbing === null ? seek(+event.target.value) : setScrubbing(+event.target.value)}
-            onPointerUp={event => { if (scrubbing !== null) seek(+event.currentTarget.value); setScrubbing(null); }}
+            onPointerDown={event => {
+              if (!event.isPrimary || event.button !== 0) return;
+              event.preventDefault();
+              event.currentTarget.focus();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              setScrubbing(pointerTime(event));
+            }}
+            onPointerMove={event => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) setScrubbing(pointerTime(event));
+            }}
+            onChange={event => seek(+event.target.value)}
+            onPointerUp={event => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) seek(pointerTime(event));
+              setScrubbing(null);
+            }}
+            onLostPointerCapture={() => setScrubbing(null)}
             onPointerCancel={() => setScrubbing(null)}
             onBlur={() => setScrubbing(null)} />
           <time>{time(displayDuration)}</time>
@@ -388,7 +449,7 @@ function App() {
       </div>
       <div className="player-tools">
         <IconButton label="Detener" disabled={!playback.path} onClick={() => desktop?.control('stop')}><Square size={14} fill="currentColor" /></IconButton>
-        <IconButton label={playback.muted ? 'Restaurar sonido' : 'Silenciar'} aria-pressed={playback.muted} onClick={() => desktop?.control('mute')}><VolumeIcon size={18} /></IconButton>
+        <IconButton className="icon-button speaker" label={playback.muted ? 'Restaurar sonido' : 'Silenciar'} aria-pressed={playback.muted} onClick={() => desktop?.control('mute')}><VolumeIcon size={18} /></IconButton>
         <Slider label="Volumen" min={0} max={100} value={playback.volume} fill={playback.muted ? 0 : playback.volume} onChange={event => desktop?.control('volume', +event.target.value)} />
         <span className="tools-divider" />
         <IconButton label="Cola de reproducción" aria-pressed={showQueue} onClick={() => setShowQueue(!showQueue)}><ListMusic size={20} /></IconButton>
@@ -396,6 +457,10 @@ function App() {
         <IconButton label="Abrir archivo" className="icon-button compact-open" onClick={() => desktop?.open(false)}><FolderOpen size={17} /></IconButton>
       </div>
     </footer>
+    <Equalizer open={panel==='eq'} close={()=>setPanel(null)}/>
+    <Export open={panel==='export'} close={()=>setPanel(null)} currentPath={playback.path}/>
+    <AudioLight path={lit && !isVideo?playback.path:undefined} art={active?.art}/>
+    <canvas ref={ambient} className="ambient" aria-hidden="true" />
     {dragging && <div className="drop-target"><FolderPlus size={36} /><strong>Suelta tus archivos o carpetas</strong></div>}
   </div>;
 }

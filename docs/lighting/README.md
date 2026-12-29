@@ -34,3 +34,28 @@ La fuente instalada `scripts/content-isolated.js` tiene SHA-256 `4eb26086dda00ec
 - **Tiempo.** La interfaz muestra 53 ms. El código redondea 1,26² a dos intervalos y usa tres texturas en régimen estable. Las diferencias sucesivas de la curva cuadrática t² producen pesos 1/9, 3/9 y 5/9 de más antiguo a más reciente (líneas 5046–5067, 5440–5445 y 5891–5895). El límite de 30 FPS es una configuración. Los tiempos reales de presentación dependen del vídeo y de la carga.
 
 Para la fase 3 conviene actualizar con cada fotograma presentado hasta el límite elegido, recalcular los pasos al redimensionar y separar la máscara espacial de la mezcla temporal. Validar el resultado con cortes de escena y con vídeo a diferentes frecuencias.
+
+## Primera implementación en V-Ampere
+
+En la segunda comprobación en Brave, entre 0:37 y 0:39 del mismo corto, la franja bajo el vídeo conservaba el verde de la hierba, una sombra central y el naranja del suelo en posiciones distintas. El título seguía visible por encima de la proyección.
+
+`src/ambient.ts` toma ocho muestras por segmento en 64 segmentos por lado, dentro del 2 % exterior de cada fotograma RGBA de libmpv. Mezcla tres muestras temporales con pesos 1:3:5 hasta 30 veces por segundo. Proyecta los colores desde el centro del vídeo sobre un lienzo de 96 × 60 y recalcula la geometría al redimensionar. Cuando se oculta el vídeo, usa un área virtual centrada. La máscara conserva parte de la luz en los extremos para cubrir la ventana. El desenfoque CSS y el contraste del fondo son adaptaciones propias.
+
+`npm test` verifica la variación espacial con un MKV a 24 fps, la visibilidad en modo compacto, el apagado al detener y la proyección de rojo con un MKV de dos horas a 1 fps. La prueba salta al segundo 7000 al abrir el archivo. No reproduce dos horas completas ni mide la latencia audiovisual.
+
+## Verificación de la fase 3
+
+En audio, Electron reduce la portada a 32 × 32 píxeles. El motor agrupa los colores por proximidad, promedia los canales originales y genera tonos RGB de 24 bits. Sin portada utiliza la paleta azul de la guía visual. El tema controla las superficies de texto. El contraste se mantiene mediante fondos translúcidos con límites de opacidad.
+
+El reproductor nativo comunica la posición y el índice de audio de mpv. FFmpeg decodifica esa pista en mono a 24 kHz para análisis, con el mismo filtro paramétrico. Se envían paquetes de 100 ms con antelación limitada. Web Audio los programa contra la posición de reproducción y analiza bloques de 1024 muestras. La salida del analizador tiene ganancia cero. Solo mpv reproduce sonido. Al pausar, silenciar, cambiar de archivo o buscar otra posición se descartan los datos pendientes. Este segundo decodificador requiere trabajo adicional de CPU y lectura local.
+
+En vídeo se omiten las franjas negras simétricas detectadas en los bordes. Una búsqueda reinicia el historial de color. Si pasan más de 100 ms entre muestras se usa el color nuevo directamente para evitar arrastrar la escena anterior.
+
+La ejecución de `npm test` en CachyOS cubre estas comprobaciones.
+
+- [Colores](../../scripts/palette.mjs). Conversión hexadecimal, tonos claros y oscuros, agrupación, ausencia de portada, blanco, negro, orientación vertical y franjas de cine.
+- [Reproducción](../../scripts/smoke.cjs). FLAC con portada, MKV a 24 fps, MKV de dos horas a 1 fps y MP4 a 60 fps con dos pistas de audio. Un salto al tramo blanco y silencioso y otro al negro con sonido verifican que la luz y el medidor responden juntos. Incluye reproducción tras el final y saltos consecutivos. Comprueba contraste mínimo 4,5:1 para texto principal y secundario sobre las superficies medidas con fondos extremos, paneles a 360 × 396 y reproductor a 360 × 132.
+- [Ecualización](../../scripts/audio.cjs). Medición de PCM de mpv con tonos en las diez frecuencias centrales, corte de 9 dB con tolerancia de 0,8 dB, bypass y preamplificación. El ensayo de Electron también modifica ganancia y frecuencia durante la reproducción.
+- [Conversión](../../scripts/export.cjs). FFprobe verifica los códecs de siete formatos y la altura escalada. Se prueban lotes mixtos, nombres repetidos, conservación del original, cancelación y limpieza. El host usó H.264 NVENC para MP4. La interfaz se prueba con selectores de archivos simulados y una conversión WAV real.
+
+Estas pruebas verifican archivos y puntos de búsqueda concretos. No certifican latencia nula, reproducción continua de dos horas, todos los códecs posibles ni la salida física de los altavoces.

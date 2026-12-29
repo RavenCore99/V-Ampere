@@ -1,7 +1,8 @@
-const {app,BrowserWindow,dialog,ipcMain,protocol,net,screen} = require('electron');
+const {app,BrowserWindow,dialog,ipcMain,protocol,net,screen,nativeImage} = require('electron');
 const {join,resolve} = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {Library} = require('./library.cjs');
+const {createExporter} = require('./export.cjs');
 const {Player} = require('./player.cjs');
 
 app.setName('V-Ampere');
@@ -37,6 +38,40 @@ app.whenReady().then(()=>{
       catch { report('No se pudo completar la operación.'); }
     });
   }
+  function handle(channel,handler) {
+    ipcMain.handle(channel,(event,...args)=>{
+      if (event.sender !== web || event.senderFrame !== web.mainFrame) throw Error('Origen no válido');
+      return handler(...args);
+    });
+  }
+  const exporter = createExporter(state=>send('export-state',state));
+  const sources = new Set();
+  let destination;
+  handle('export:pick-files',async()=>{
+    const result = await dialog.showOpenDialog(win,{properties:['openFile','multiSelections']});
+    if (result.canceled) return [];
+    result.filePaths.forEach(path=>sources.add(path));
+    return result.filePaths;
+  });
+  handle('export:pick-folder',async()=>{
+    const result = await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory']});
+    if (result.canceled) return '';
+    return destination = result.filePaths[0];
+  });
+  handle('export:start',request=>{
+    if (!destination || request?.destination!==destination || !Array.isArray(request.files) ||
+        !request.files.every(path=>sources.has(path) || library.items.has(path)))
+      return {ok:false,error:'Vuelve a seleccionar los archivos y la carpeta de destino.'};
+    return exporter.start(request);
+  });
+  handle('export:cancel',()=>exporter.cancel());
+  handle('art-colors',path=>{
+    const art = library.items.get(path)?.art;
+    if (!art) return null;
+    const image = nativeImage.createFromPath(join(library.cache,new URL(art).pathname.slice(1)));
+    if (image.isEmpty()) return null;
+    return image.resize({width:32,height:32}).toBitmap();
+  });
   const open = async paths=>{
     const first = await library.add(paths);
     if (first) player.play(first);
@@ -81,6 +116,11 @@ app.whenReady().then(()=>{
           win.setSize(480,156);
         }
     }
+  });
+  win.on('close',event=>{
+    if (!exporter.running) return;
+    event.preventDefault();
+    exporter.cancel().then(()=>{ if (!win.isDestroyed()) win.close(); });
   });
   win.on('closed',()=>{player.close();library.close();});
   const dev = process.env.V_AMPERE_DEV_URL;

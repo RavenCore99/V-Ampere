@@ -12,12 +12,18 @@ gh api -H 'Accept: application/vnd.github.raw+json' 'repos/RavenCore99/V-Ampere/
 
 Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O** to open files and **Ctrl+Shift+O** to watch another folder. Click the glass control in the title bar to adjust translucency. The compact button toggles a small player and restores the previous size.
 
+## Lighting and tools
+
+- Select **Modo claro** or **Modo oscuro** in the title bar. The selection and equalizer settings persist locally. In theater or fullscreen, move the pointer to the left edge to reveal navigation.
+- Open **Ecualizador** to adjust the preamp and ten bands. Select a slider to edit its frequency and Q. Clear **Activo** to bypass the filter. These settings affect playback only.
+- Use **Ctrl+R** or **Convertir** to add files, select the destination and export MP4, MKV, WebM, MP3, FLAC, Opus or WAV. Automatic encoding tries compatible hardware before CPU fallback. Duplicate names receive a numeric suffix. Closing the panel keeps the batch running. Closing the app cancels unfinished jobs.
+
 ## Development
 
-Use Node.js 22.12+, npm, g++, pkg-config, libmpv headers, ffprobe and FFmpeg. On Linux filesystems with normal executable permissions use `npm ci`. On the development machine's mounted checkout use `bash scripts/setup-linux.sh` instead. It links cached dependencies from an executable filesystem.
+Use Node.js 22.12+, npm, g++, pkg-config, mpv, libmpv headers, ffprobe and FFmpeg. On Linux filesystems with normal executable permissions use `npm ci`. On the development machine's mounted checkout use `bash scripts/setup-linux.sh` instead. It links cached dependencies from an executable filesystem.
 
 - `npm run dev` builds the C++ helper and launches the desktop window with Vite.
-- `npm test` checks the Phase 1 lighting calculations, builds all components, generates temporary FLAC and MKV fixtures and drives the real Electron renderer in an isolated profile. It uses a null audio output to avoid playing test tones.
+- `npm test` builds all components, checks palettes and lighting, measures ten equalizer bands with mpv, probes seven exports and drives the Electron renderer with generated FLAC, MKV and MP4 media in an isolated profile. Test tones go to files or a null output.
 - `npm run build` compiles the helper and renderer. Use `npm start` to launch the result.
 
 ## Playback architecture
@@ -26,6 +32,6 @@ The [main process](electron/main.cjs) owns the frameless window, local file dial
 
 [libmpv](native/player.cpp) decodes local files with automatic hardware decoding where available and software fallback. Audio stays in mpv. The embedded software render surface preserves aspect ratio with a 1280 × 720 ceiling. The renderer acknowledges each frame to bound queued pixel data. Higher resolution source files can play at this reduced presentation resolution.
 
-Phase 3 covers ambient effects, equalization and conversion. The [design studies](mockups/stitch/README.md) include previews of these future tools.
+The [lighting engine](docs/lighting/README.md) samples video edges and album covers. A bounded FFmpeg audio stream feeds a silent Web Audio analyser synchronized to mpv. The [converter](electron/export.cjs) runs separately from playback. See the [design studies](mockups/stitch/README.md) for the original references.
 
 [Roadmap](AGENT.md) · [VLC audit](docs/vlc/README.md) · [Lighting study](docs/lighting/README.md) · [Visual direction](assets/referencias_visuales/estetica.md)

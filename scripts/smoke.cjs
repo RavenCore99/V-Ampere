@@ -1,4 +1,4 @@
-const {app} = require('electron');
+const {app,dialog} = require('electron');
 const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
 const {tmpdir} = require('node:os');
@@ -21,9 +21,12 @@ const audio = join(music,'Prueba ñ.flac');
 function generate(input, ...args) {
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',input,...args]);
 }
-generate('sine=frequency=330:duration=12','-metadata','title=Pulso','-metadata','album=Test',audio);
+generate('sine=frequency=330:duration=12','-f','lavfi','-i','color=blue:s=120x120:r=1:d=1','-map','0:a','-map','1:v','-c:v','png','-disposition:v','attached_pic','-metadata','title=Pulso','-metadata','album=Test',audio);
 generate('testsrc2=size=480x270:rate=24:duration=12','-c:v','ffv1',join(videos,'Color.mkv'));
-setTimeout(()=>app.exit(1),45000).unref();
+const output=join(root,'Export');
+fs.mkdirSync(output);
+dialog.showOpenDialog=async (_win,options)=>({canceled:false,filePaths:options.properties.includes('openDirectory')?[output]:[audio]});
+setTimeout(()=>app.exit(1),75000).unref();
 app.once('browser-window-created',(_,win)=>{
   const web = win.webContents;
   const js = code=>web.executeJavaScript(code);
@@ -40,19 +43,104 @@ app.once('browser-window-created',(_,win)=>{
     await delay(200);
     fs.writeFileSync(join(root,name+'.png'),(await web.capturePage()).toPNG());
   };
+  // Compose foreground/background extremes with the renderer's actual CSS.
+  // Both endpoints bound each sRGB channel over any 24-bit media color.
+  async function contrast() {
+    const surfaces=await js(`['.player','.titlebar','.sidebar','.library-view','.theater-heading','.queue-panel'].map(s=>{
+      const el=document.querySelector(s);
+      if (!el) return null;
+      const css=getComputedStyle(el);
+      return [s,css.backgroundColor,css.color,getComputedStyle(document.querySelector('.timeline')).color];
+    })`);
+    const rgb=color=>color.match(/[.0-9]+/g).map(Number);
+    const lum=values=>values.slice(0,3).reduce((sum,v,i)=>{
+      const c=v/255;
+      return sum+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+    },0);
+    for (const [name,bg,...texts] of surfaces.filter(Boolean)) {
+      const channels=rgb(bg), alpha=channels[3]??1;
+      for (const back of [0,255]) for (const color of texts) {
+        const a=lum(channels.map(c=>c*alpha+back*(1-alpha))),b=lum(rgb(color));
+        const ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+        assert(ratio>=4.5,name+' '+color+' over '+bg+' contrast '+ratio);
+      }
+    }
+  }
   web.once('did-finish-load',async()=>{
     try {
       await wait('window.amp && document.querySelector(".titlebar")');
-      await js('window.amp.onState(s=>window.last=s);window.amp.onLibrary(l=>window.lib=l);window.amp.ready()');
+      await js('window.amp.onEQ(ok=>window.eqOK=ok);window.amp.onState(s=>window.last=s);window.amp.onLibrary(l=>window.lib=l);window.amp.ready()');
       await wait('window.lib?.items.length===2 && !lib.scanning');
       await capture('library');
+      await js('document.querySelectorAll("nav button")[1].click()');
+      await wait('document.querySelector(".media-tile img")?.naturalWidth>0');
+      await js('document.querySelector(".media-tile").click()');
+      await wait('document.querySelector(".library-header .artwork img")?.naturalWidth>0');
+      await capture('album');
+      await js('document.querySelector("nav button").click()');
       await click('Maximizar');
       await wait('last.maximized');
       await click('Restaurar');
       await wait('!last.maximized');
       await click('Reproducir Pulso');
       await wait('last.position>0.25 && last.duration>=11');
+      const energy='Number(document.querySelector(".speaker").style.getPropertyValue("--energy"))';
+      await wait(energy+'>0.15');
+      await wait('document.querySelector(".mesh i").dataset.color.startsWith("#0000f")');
+      await js('document.querySelector(".now-playing").click()');
+      await wait('document.querySelector(".audio-stage img")?.naturalWidth>0');
+      const mesh='document.querySelector(".mesh i").style.transform';
+      const before=await js(mesh);
+      await contrast();
+      await capture('audio-lit');
+      assert.notEqual(before,await js(mesh),'Audio mesh follows playback');
+      await wait('Array.from(document.querySelectorAll(".spectrum i")).some(i=>parseFloat(i.style.transform.slice(7))>.2)');
+      await click('Pantalla completa');
+      await wait('last.fullscreen');
+      await delay(350);
+      win.focus();
+      web.sendInputEvent({type:'mouseMove',x:6,y:170});
+      await wait('document.querySelector(".sidebar").getBoundingClientRect().right>150');
+      web.sendInputEvent({type:'mouseMove',x:480,y:170});
+      await wait('document.querySelector(".sidebar").getBoundingClientRect().right<2');
+      await click('Salir de pantalla completa');
+      await wait('!last.fullscreen');
+      await click('Modo claro');
+      await wait('document.querySelector(".app.light.audio-lit")');
+      await contrast();
+      await capture('light');
+      await click('Ecualizador');
+      await wait('document.querySelector(".eq").open');
+      await js(`window.eqOK=null;
+        const input=document.querySelector('[aria-label="Ganancia 5"]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,-9);
+        input.dispatchEvent(new Event('input',{bubbles:true}));`);
+      await wait('window.eqOK===true');
+      await capture('equalizer');
+      await js(`window.eqOK=null;
+        const hz=document.querySelector(".eq-detail input[type=number]");
+        hz.focus();hz.value="330";hz.blur();`);
+      await wait('window.eqOK===true && JSON.parse(localStorage.getItem("amp-eq")).bands[4].hz===330');
+      await wait(energy+'<.25');
+      await js('window.eqOK=null;document.querySelector(".eq-toolbar input").click()');
+      await wait('window.eqOK===true');
+      await click('Cerrar ecualizador');
+      await click('Convertir');
+      await wait('document.querySelector(".export-panel").open');
+      await js(`document.querySelector(".export-actions button.secondary").click()`);
+      await wait('document.querySelector(".export-filename")');
+      await js(`document.querySelector(".export-destination button").click();
+        const format=document.querySelector(".export-fields select");
+        format.value="wav";format.dispatchEvent(new Event("change",{bubbles:true}))`);
+      await wait('document.querySelector(".export-footer button:enabled")');
+      await capture('export');
+      await js('document.querySelector(".export-footer button").click()');
+      await wait('document.querySelector(".export-file-status.done")');
+      assert(fs.readdirSync(output).some(f=>f.endsWith('.wav')));
+      await click('Cerrar conversión');
+      await click('Modo oscuro');
       await click('Pausar');
+      await wait(energy+'===0');
       await wait('last.paused');
       await js('window.amp.control("seek",5);window.amp.control("volume",34)');
       await wait('Math.abs(last.position-5)<0.3 && last.volume===34');
@@ -60,27 +148,97 @@ app.once('browser-window-created',(_,win)=>{
       await wait('last.muted');
       await click('Reproducir');
       await wait('last.position>5.3');
+      assert.equal(await js(energy),0);
+      await click('Restaurar sonido');
+      await wait(energy+'>0.08');
       await click('Detener');
       await wait('!last.path');
       await js('document.querySelectorAll("nav button")[2].click()');
       await wait('document.querySelector(".video-thumb img")?.naturalWidth>0');
       await click('Reproducir Color');
-      await wait('document.querySelector("canvas")?.width===480 && last.position>0.4');
-      const frame = 'document.querySelector("canvas").toDataURL()';
+      await wait('document.querySelector("#video-frame")?.width===480 && last.position>0.4');
+      const frame = 'document.querySelector("#video-frame").toDataURL()';
       const first = await js(frame);
       await capture('theater');
       assert(first.length>1000 && first !== await js(frame),'Moving pixels');
+      const ambient = 'document.querySelector(".ambient")';
+      assert(await js('getComputedStyle('+ambient+').opacity>0'));
+      const colors = await js('Array.from('+ambient+'.getContext("2d").getImageData(0,0,96,60).data)');
+      assert(new Set(colors).size > 50, 'Spatially distinct lighting');
+      await click('Pausar');
+      await wait('last.paused');
+      const rect = await js('document.querySelector(".timeline input").getBoundingClientRect().toJSON()');
+      function pointer(type, fraction, dy=0) {
+        web.sendInputEvent({type,button:'left',clickCount:1,x:Math.round(rect.left+fraction*rect.width),
+          y:Math.round(rect.top+rect.height/2+dy),modifiers:type==='mouseMove'?['leftButtonDown']:[]});
+      }
+      win.focus();
+      pointer('mouseDown',.75);
+      pointer('mouseUp',.75);
+      await wait('last.paused && Math.abs(last.position-9)<.4');
+      pointer('mouseDown',.75);
+      pointer('mouseMove',.25,-30);
+      pointer('mouseUp',.25,-30);
+      await wait('last.paused && Math.abs(last.position-3)<.4');
+      await click('Reproducir');
       await click('Pantalla completa');
-      await wait('last.fullscreen && document.querySelector("canvas").clientHeight>300');
+      await wait('last.fullscreen && document.querySelector("#video-frame").clientHeight>300');
+      const sidebar='document.querySelector(".sidebar").getBoundingClientRect().right';
+      await wait(sidebar+'<=2');
+      await delay(350);
+      win.focus();
+      web.sendInputEvent({type:'mouseMove',x:5,y:180});
+      await wait(sidebar+'>150');
+      web.sendInputEvent({type:'mouseMove',x:450,y:180});
+      await wait(sidebar+'<=2');
       await click('Salir de pantalla completa');
       await wait('!last.fullscreen');
       await delay(320);
+      await click('Modo claro');
+      await capture('light-video');
+      await click('Modo oscuro');
       await click('Modo compacto');
       await wait('innerHeight<=200');
+      await wait('getComputedStyle('+ambient+').opacity>0');
       await capture('mini');
       await click('Modo compacto');
       await wait('innerHeight>230');
       await click('Detener');
+      await wait('getComputedStyle('+ambient+').opacity==="0"');
+      const syncFile=join(videos,'Sincronía.mp4');
+      generate('color=black:s=320x180:r=60:d=9','-f','lavfi','-i','anullsrc=d=9',
+        '-f','lavfi','-i','sine=frequency=220:duration=9','-map','0:v','-map','1:a','-map','2:a',
+        '-disposition:a:0','0','-disposition:a:1','default',
+        '-vf', "drawbox=color=white:t=fill:enable='between(t,3,6)'",
+        '-af', "volume=0:enable='between(t,3,6)'",'-c:v','libx264','-g','180','-c:a','aac',syncFile);
+      await wait('lib.items.length===3 && !lib.scanning');
+      await js('window.amp.play('+JSON.stringify(syncFile)+')');
+      await wait('last.position>.3 && '+energy+'>.1');
+      const red=ambient+'.getContext("2d").getImageData(48,0,1,1).data[0]';
+      await js('window.amp.control("seek",4)');
+      await wait('last.position>4.3 && last.position<5.9 && '+energy+'<.01 && '+red+'>200');
+      await js('window.amp.control("seek",7)');
+      await wait('last.position>7.1 && last.position<8.9 && '+energy+'>.1 && '+red+'<10');
+      await wait('last.ended && !last.error');
+      pointer('mouseDown',.5);
+      pointer('mouseUp',.5);
+      await wait('!last.ended && last.position>=4 && last.position<5.9');
+      await click('Detener');
+      fs.unlinkSync(syncFile);
+      await wait('lib.items.length===2');
+      const longFile = join(videos,'Largo.mkv');
+      generate('color=red:size=64x36:rate=1:duration=7200','-c:v','ffv1',longFile);
+      await wait('lib.items.length===3 && !lib.scanning');
+      await js('window.amp.play('+JSON.stringify(longFile)+');window.amp.control("seek",7000)');
+      await wait('last.duration>=7200 && last.position>=6999 && last.position<7006');
+      await wait('document.querySelector("#video-frame").width===64');
+      await wait(ambient+'.getContext("2d").getImageData(48,0,1,1).data[0]>180');
+      assert(await js(ambient+'.getContext("2d").getImageData(48,0,1,1).data[2]<10'));
+      await js('window.amp.control("seek",3600);window.amp.control("seek",10);window.amp.control("seek",7100)');
+      await wait('last.position>=7100 && last.position<7106');
+      await click('Detener');
+      fs.unlinkSync(longFile);
+      await wait('lib.items.length===2');
       await click('Ajustar cristal');
       await wait(button('Translucidez'));
       await js(`const slider=document.querySelector('[aria-label="Translucidez"]');
@@ -104,15 +262,25 @@ app.once('browser-window-created',(_,win)=>{
       await click('Reproducir Pulso');
       await click('Cola de reproducción');
       await wait('document.querySelector(".queue-panel .pager")');
+      await contrast();
       await capture('pages');
       await click('Cerrar cola');
       for(const [width,height] of [[840,550],[540,420],[360,396],[360,500],[360,132]]) {
         win.setSize(width,height);
         await wait('innerWidth==='+width);
         await capture('size-'+width+'-'+height);
+        if (height===396) {
+          for(const [label,selector,close] of [['Ecualizador','.eq','Cerrar ecualizador'],['Convertir','.export-panel','Cerrar conversión']]) {
+            await click(label);
+            await wait('document.querySelector("'+selector+'").open');
+            await capture('small-'+label);
+            assert(await js('Array.from(document.querySelectorAll("dialog[open]")).every(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight)'));
+            await click(close);
+          }
+        }
         assert(await js('document.body.scrollWidth<=innerWidth && document.querySelector(".play-button").getBoundingClientRect().bottom<=innerHeight'));
       }
-      console.log('PASS: XDG scan/watch, tags, FLAC, controls, MKV frames, thumbnail, mini, glass, resizing');
+      console.log('PASS: audio FFT, EQ, export, light and dark, sidebar, XDG scan/watch, tags, album art, FLAC, controls, click/drag seek, 2h startup seek, ambient glow, MKV frames, thumbnail, mini, glass, resizing');
       await click('Cerrar');
     } catch(error) {
       console.error(error,await js('JSON.stringify([window.last,window.lib?.items,innerWidth,innerHeight])'));

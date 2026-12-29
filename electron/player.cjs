@@ -2,9 +2,13 @@ const {spawn} = require('node:child_process');
 const {createInterface} = require('node:readline');
 const {join} = require('node:path');
 
+const {Monitor,filterGraph} = require('./audio.cjs');
+
 class Player {
   constructor(send) {
     this.send = send;
+    this.graph = '';
+    this.monitor = new Monitor(send);
     this.state = {path:'', paused:true, ended:false, position:0, duration:0,
       volume:70, muted:false, error:'', pinned:false, maximized:false, fullscreen:false};
     this.generation = 0;
@@ -14,6 +18,7 @@ class Player {
     this.send('state',this.state);
   }
   close() {
+    this.monitor.stop();
     const child = this.child;
     this.child = null;
     if (child) child.kill();
@@ -22,7 +27,7 @@ class Player {
     this.close();
     const generation = ++this.generation;
     const child = this.child = spawn(join(__dirname,'../node_modules/.v-ampere/player'),
-      [item.path,String(this.state.volume),this.state.muted?'yes':'no'],
+      [item.path,String(this.state.volume),this.state.muted?'yes':'no',this.graph],
       {stdio:['pipe','pipe','inherit','pipe']});
     this.update({path:item.path,position:0,duration:item.duration,paused:false,ended:false,error:''});
     const fail = () => {
@@ -36,12 +41,19 @@ class Player {
     child.stdio[3].on('error',fail);
     createInterface({input:child.stdout}).on('line',line=>{
       if (this.child !== child) return;
-      if (line === 'ended') {
+      if (line === 'seeking') {
+        this.monitor.stop();
+        this.send('seeking');
+      } else if (line === 'eq-error' || line === 'eq-ok') {
+        this.send('eq-result',line === 'eq-ok');
+      } else if (line === 'ended') {
+        this.monitor.stop();
         this.child = null;
         this.update({ended:true,paused:true,position:this.state.duration});
       } else if (line.startsWith('time ')) {
-        const [,position,duration,paused,volume,muted] = line.split(' ').map(Number);
+        const [,position,duration,paused,volume,muted,audioIndex] = line.split(' ').map(Number);
         this.update({position,duration:duration||this.state.duration,paused:!!paused,volume,muted:!!muted});
+        if (item.hasAudio) this.monitor.tick(this.state,this.graph,audioIndex);
       } else fail();
     });
     // The helper waits for the renderer's acknowledgement before sending another frame.
@@ -68,6 +80,12 @@ class Player {
     });
   }
   control(name,value) {
+    if (name === 'equalizer') {
+      this.graph = filterGraph(value);
+      this.monitor.stop();
+      this.child?.stdin.write('eq '+this.graph+'\n');
+      return;
+    }
     if (name === 'stop') {
       this.close();
       this.update({paused:true,position:0,ended:false,path:'',duration:0,error:''});

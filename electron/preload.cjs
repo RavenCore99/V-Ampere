@@ -10,6 +10,16 @@ function listen(channel, fn) {
   return () => ipcRenderer.removeListener(channel,listener);
 }
 contextBridge.exposeInMainWorld('amp',{
+  pickExportFiles:()=>ipcRenderer.invoke('export:pick-files'),
+  pickExportFolder:()=>ipcRenderer.invoke('export:pick-folder'),
+  startExport:request=>ipcRenderer.invoke('export:start',request),
+  cancelExport:()=>ipcRenderer.invoke('export:cancel'),
+  onExportState:fn=>listen('export-state',fn),
+  onSeeking:fn=>listen('seeking',fn),
+  onPCM:fn=>listen('pcm',fn),
+  onEQ:fn=>listen('eq-result',fn),
+  artColors:path=>ipcRenderer.invoke('art-colors',path),
+  equalizer:eq=>ipcRenderer.send('control','equalizer',eq),
   ready:()=>ipcRenderer.send('ready'),
   open:folder=>ipcRenderer.send('open',folder),
   action:name=>ipcRenderer.send('action',name),
