@@ -49,7 +49,7 @@ export function useAppearance() {
 }
 
 // Prefer saturated accents when the dominant cover cluster is a neutral border.
-function coverPalette(pixels: Uint8Array) {
+export function coverPalette(pixels: Uint8Array) {
   const rich = new Uint8Array(pixels.length);
   let used = 0;
   for (let offset = 0; offset + 3 < pixels.length; offset += 4) {

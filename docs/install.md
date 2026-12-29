@@ -1,11 +1,18 @@
 # CachyOS installation
 
-The private V1 branch requires a GitHub account with repository access. Sign in once with `gh auth login`. Install any missing prerequisites with the system package manager. The Arch packages are `github-cli git nodejs npm gcc pkgconf mpv ffmpeg xdg-user-dirs`. Use Node.js 22.12 or newer.
+The private V1 branch requires a GitHub account with repository access and Node.js 22.12 or newer.
+
+On a new CachyOS machine, install dependencies and sign in first.
+
+```bash
+sudo pacman -S --needed github-cli git nodejs npm gcc pkgconf mpv ffmpeg xdg-user-dirs
+gh auth login
+```
 
 Run the following line as your regular user. It fetches and executes the installer from V1, so use it only if you trust that branch.
 
 ```bash
-gh api -H 'Accept: application/vnd.github.raw+json' 'repos/RavenCore99/V-Ampere/contents/install.sh?ref=V1' | bash
+installer=$(gh api -H 'Accept: application/vnd.github.raw+json' 'repos/RavenCore99/V-Ampere/contents/install.sh?ref=V1') && bash -c "$installer"
 ```
 
 Launch **V-Ampere** from your desktop menu or run `~/.local/bin/v-ampere`. You can pass local media paths as arguments. The installer requires no sudo and does not change default file associations. It downloads Electron and builds the native helper and renderer locally. Rerun the command to update.

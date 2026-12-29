@@ -45,13 +45,17 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
   const light = strip.createImageData(segments, 1);
   // Keep the bottom edge spatially aligned with the controls. At each end,
   // blend in the adjacent vertical edge to carry the corner colors around.
+  let startU = 0, spanU = 1;
   function paintTransport() {
     for (let i=0; i<segments; i++) {
-      const distance = Math.min(i, segments-1-i);
-      const weight = .7*Math.max(0,1-distance/16);
-      const side = (i<segments/2 ? 1 : 2)*segments-1-distance;
+      const x = Math.max(0,Math.min(segments-1, (startU + spanU*(i+.5)/segments)*segments-.5));
+      const index = Math.floor(x);
+      const distance = Math.min(index, segments-1-index);
+      const weight = .7*Math.max(0,1-distance/5);
+      const side = (index<segments/2 ? 1 : 2)*segments-1-distance;
       for (let c=0;c<3;c++) {
-        const bottom = mixed[3*(3*segments+i)+c];
+        const a = 3*(3*segments+index)+c;
+        const bottom = mixed[a]+((mixed[a+3] ?? mixed[a])-mixed[a])*(x-index);
         light.data[i*4+c] = bottom + (mixed[3*side+c]-bottom)*weight;
       }
       light.data[i*4+3]=255;
@@ -102,6 +106,11 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
     const cy = visible ? box.top + box.height/2 - area.top : area.height/2;
     const w = scale ? video.width*scale/2 : area.width*.35;
     const h = scale ? video.height*scale/2 : area.height*.35;
+    const bar = transport.parentElement!.getBoundingClientRect();
+    // Project the same rays onto the floating bar as onto the surrounding halo.
+    const extent = w*Math.max(1,(bar.top+bar.height/2-area.top-cy)/h);
+    startU = .5+(bar.left-area.left-cx)/(2*extent);
+    spanU = bar.width/(2*extent);
     points.length=0;
     const title=heading.querySelector('h1')!.getBoundingClientRect();
     if (title.width) {
@@ -139,6 +148,7 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
   }
   const observer = new ResizeObserver(resize);
   observer.observe(surface);
+  observer.observe(transport.parentElement!);
   observer.observe(video);
   observer.observe(heading.querySelector('h1')!);
   return {

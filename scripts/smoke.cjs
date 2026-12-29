@@ -22,7 +22,7 @@ function generate(input, ...args) {
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',input,...args]);
 }
 generate('sine=frequency=330:duration=12','-f','lavfi','-i','color=blue:s=120x120:r=1:d=1','-map','0:a','-map','1:v','-c:v','png','-disposition:v','attached_pic','-metadata','title=Pulso','-metadata','album=Test',audio);
-generate('testsrc2=size=480x270:rate=24:duration=12','-c:v','ffv1',join(videos,'Color.mkv'));
+generate('testsrc2=size=480x270:rate=24:duration=12,hue=h=30*t','-c:v','ffv1',join(videos,'Color.mkv'));
 const output=join(root,'Export');
 fs.mkdirSync(output);
 dialog.showOpenDialog=async (_win,options)=>({canceled:false,filePaths:options.properties.includes('openDirectory')?[output]:[audio]});
@@ -104,6 +104,12 @@ app.once('browser-window-created',(_,win)=>{
       nativeTheme.themeSource='dark';
       await wait('document.querySelector(".app:not(.light)")');
       await delay(450);
+      if (await js('!!document.querySelector(".launch")')) {
+        assert.equal(await js('getComputedStyle(document.querySelector(".launch img")).animationDuration'),'5s');
+        await delay(1400);
+        await capture('launch');
+        await wait('!document.querySelector(".launch")');
+      }
       await capture('library');
       await js('document.querySelectorAll("nav button")[1].click()');
       await wait('document.querySelector(".media-tile img")?.naturalWidth>0');
@@ -128,6 +134,12 @@ app.once('browser-window-created',(_,win)=>{
           const image=new Image();
           image.src=getComputedStyle(document.querySelector('.app')).getPropertyValue('--skin-wallpaper').split('"')[1];
           await image.decode();
+          const keys=document.querySelectorAll('.app > .backdrop i');
+          if(keys.length!==2) throw Error('Missing light frames');
+          for (const key of keys) {
+            image.src=key.style.backgroundImage.split('"')[1];
+            await image.decode();
+          }
         })()`);
         for(const mode of ['light','dark']) {
           await selectSetting(0,mode);
@@ -135,6 +147,19 @@ app.once('browser-window-created',(_,win)=>{
           assert(await js('getComputedStyle(document.querySelector(".album-view")).backgroundImage.includes("gradient")'));
         }
       }
+      await js(`(async()=>{
+        const c=document.createElement('canvas'), ctx=c.getContext('2d');
+        ctx.fillStyle='#cc3300'; ctx.fillRect(0,0,c.width,c.height);
+        const files=new DataTransfer();
+        files.items.add(new File([await new Promise(resolve=>c.toBlob(resolve))],'test.png',{type:'image/png'}));
+        const input=document.querySelector('.custom-wallpaper input');
+        input.files=files.files;
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+      })()`);
+      await wait('document.querySelector(".app").dataset.skin==="custom"');
+      assert.equal(await js('JSON.parse(localStorage.getItem("amp-wallpaper")).main'),'#cc3300');
+      await js(`document.querySelector('input[value="cyber"]').click()`);
+      await wait('!localStorage.getItem("amp-wallpaper")');
       await js('document.querySelector(".feedback-settings input").click()');
       await wait('localStorage.getItem("amp-feedback-muted")==="true" && document.querySelector(".feedback-settings input[type=range]").disabled');
       await js('document.querySelector(".feedback-settings input").click()');
@@ -180,7 +205,9 @@ app.once('browser-window-created',(_,win)=>{
       await delay(350);
       win.focus();
       await overlay("audio");
-      web.sendInputEvent({type:'mouseMove',x:6,y:170});
+      web.sendInputEvent({type:'mouseMove',x:21,y:170});
+      await delay(35); // Cross into the panel before its 160 ms slide completes.
+      web.sendInputEvent({type:'mouseMove',x:112,y:170});
       await wait('document.querySelector(".sidebar").getBoundingClientRect().right>150');
       web.sendInputEvent({type:'mouseMove',x:480,y:170});
       await wait('document.querySelector(".sidebar").getBoundingClientRect().right<2');
@@ -250,6 +277,7 @@ app.once('browser-window-created',(_,win)=>{
       const first = await js(frame);
       const strip='document.querySelector(".player-light canvas").getContext("2d").getImageData(0,0,64,1).data';
       const startGlow=await js('Array.from('+strip+')');
+      assert(startGlow[1]>startGlow[0], "Floating bar starts under the green stripe, inside the red video edge");
       await capture('theater');
       assert.notDeepEqual(startGlow,await js('Array.from('+strip+')'));
       assert(first.length>1000 && first !== await js(frame),'Moving pixels');

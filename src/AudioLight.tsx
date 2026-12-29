@@ -44,7 +44,15 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       scheduled=frame=energy=0;
       speaker.style.setProperty('--energy','0');
       glow.style.removeProperty('--pulse');
+      glow.style.removeProperty('--bass');
+      glow.style.removeProperty('--treble');
       bars.forEach(bar=>bar.style.transform='scaleY(.04)');
+    }
+    // With a 24 kHz context and 1024 samples, each bin spans ~23 Hz.
+    function bandPeak(first:number,last:number) {
+      let peak=0;
+      for(let i=first;i<=last;i++) peak=Math.max(peak,bins[i]);
+      return (peak/255).toFixed(2);
     }
     function animate() {
       analyser.getFloatTimeDomainData(signal);
@@ -56,6 +64,8 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       speaker.style.setProperty('--energy',energy.toFixed(3));
       if (!reduced.matches) {
         glow.style.setProperty('--pulse',energy.toFixed(2));
+        glow.style.setProperty('--bass', bandPeak(2,9));
+        glow.style.setProperty('--treble', bandPeak(128,340));
         const t=state.position+(performance.now()-stamp)/1000;
         bars.forEach((bar,i)=>{
           const from=Math.floor(480**(i/bars.length)), to=Math.ceil(480**((i+1)/bars.length));

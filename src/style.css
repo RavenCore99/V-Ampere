@@ -285,8 +285,8 @@ h1 { font-size: clamp(22px, 2.8vw, 34px); line-height: 1.1; letter-spacing: -.04
   .library-heading h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
 
-.ambient { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; opacity: 0; filter: blur(clamp(10px, 1.65vw, 32px)) saturate(1.36); transform: scale(1.04); }
-.lit .ambient { opacity: .84; }
+.ambient { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; opacity: 0; filter: blur(clamp(4px, .48vw, 9px)); transform: scale(1.015); }
+.lit .ambient { opacity: .93; }
 .lit { --muted: #d2dce3; --chrome: rgb(9 14 27 / calc(.88 - var(--glass) * .12)); --panel: rgb(13 13 36 / calc(.88 - var(--glass) * .12)); }
 .lit .video-stage { background: transparent; border: 0; }
 .lit .library-view, .lit .queue-panel { background: rgb(9 12 26 / .77); }

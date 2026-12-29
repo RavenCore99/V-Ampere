@@ -18,6 +18,7 @@ import { usePlaybackShortcuts } from './shortcuts';
 import {AudioLight} from './AudioLight';
 import {Equalizer} from './Equalizer';
 import {Export} from './Export';
+import { Backdrop, Launch, useWallpaper } from './Wallpaper';
 import './style.css';
 import './themes.css';
 import './phase3.css';
@@ -61,6 +62,8 @@ function App() {
   const [panel, setPanel] = useState<'glass' | 'folders' | 'eq' | 'export' | 'settings' | null>(null);
   const [sidebar,setSidebar] = useState(false);
   const appearance = useAppearance();
+  const wallpaper = useWallpaper();
+  const animatedSkin = wallpaper.custom ? undefined : appearance.skin;
   const { skin, mode, layout, hideTitle, lightMode } = appearance;
   const [glass, setGlass] = useState(() => Number(localStorage.getItem('amp-glass') ?? '45'));
   const [shuffle, setShuffle] = useState(false);
@@ -255,9 +258,9 @@ function App() {
   const title = album && view === 'albums' ? portrait?.album ?? 'Álbumes' : views[view].label;
 
   const lit = playback.path && !playback.error && !playback.ended;
-  return <div data-skin={skin} data-player={layout} data-color-mode={mode}
+  return <div data-skin={animatedSkin ?? 'custom'} data-player={layout} data-color-mode={mode}
     className={`app ${hideTitle && !playback.fullscreen && playback.path ? 'hide-playback-title' : ''} ${lightMode?'light':''} ${lit ? (isVideo?'lit':'lit audio-lit') : ''} ${playback.fullscreen ? 'is-fullscreen' : ''} ${showQueue ? 'queue-open' : ''}`}
-    style={{ '--glass': glass / 100, '--skin-wallpaper': skinWallpaper(skin) } as CSSProperties}
+    style={{ '--glass': glass / 100, '--skin-wallpaper': skinWallpaper(skin), ...wallpaper.style } as CSSProperties}
     onKeyDownCapture={event=>{
       if (event.key==='Tab' || event.key.startsWith('Arrow')) event.currentTarget.dataset.keyboard='true';
     }}
@@ -272,6 +275,8 @@ function App() {
     onDragLeave={() => { if (--dragDepth.current <= 0) { dragDepth.current = 0; setDragging(false); } }}
     onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
     onDrop={onDrop}>
+    <Backdrop skin={animatedSkin}/>
+    <Launch skin={animatedSkin}/>
     <header className="titlebar" onDoubleClick={() => desktop?.action('maximize')}>
       <div className="wordmark"><img src={logo} alt="" /><span>V–AMPERE</span></div>
       <div className="titlebar-path"><span>Biblioteca local</span><span className="titlebar-path-slash">/</span><span>{showTheater ? 'Reproducción' : title}</span></div>
@@ -308,10 +313,22 @@ function App() {
       <fieldset className="skin-selector">
         <legend>Tema visual</legend>
         {(Object.keys(skins) as Skin[]).map(id => <label key={id} style={{ '--wallpaper': skinWallpaper(id) } as CSSProperties}>
-          <input type="radio" name="skin" value={id} checked={id === skin} onChange={() => appearance.setSkin(id)} />
+          <input type="radio" name="skin" value={id} disabled={wallpaper.busy} checked={id === animatedSkin} onChange={() => { void wallpaper.choose(); appearance.setSkin(id); }} />
           <span>{skins[id]}</span>
         </label>)}
+        <label className="custom-wallpaper" data-selected={!!wallpaper.custom}>
+          <input type="file" aria-label="Cargar fondo propio" disabled={wallpaper.busy} accept="image/png,image/jpeg,image/webp"
+            onChange={event=>{
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void wallpaper.choose(file);
+            }}/>
+          {wallpaper.busy ? 'Procesando…' : wallpaper.custom ? 'Cambiar fondo' : '+ Fondo propio'}
+        </label>
       </fieldset>
+      <small>JPG, PNG o WebP · 2560 × 1440 (16:9) · Recorte centrado</small>
+      {wallpaper.error && <p role="alert">{wallpaper.error}</p>}
+      {wallpaper.custom && <button className="text-button" onClick={()=>void wallpaper.choose()} disabled={wallpaper.busy}>Quitar fondo</button>}
       <label className="setting-row">Diseño del reproductor
         <select value={layout} onChange={event => appearance.setLayout(event.target.value as PlayerLayout)}>
           <option value="classic">Clásico</option>
@@ -324,9 +341,19 @@ function App() {
       <FeedbackSettings />
     </section>}
 
-    <div className={`workspace ${sidebar?'sidebar-open':''} ${showTheater ? 'show-theater' : ''}`}>
-      <button className="sidebar-reveal" aria-label="Mostrar navegación" onClick={()=>setSidebar(!sidebar)}/>
-      <aside className="sidebar" onMouseLeave={()=>setSidebar(false)}>
+    <div className={`workspace ${sidebar?'sidebar-open':''} ${showTheater ? 'show-theater' : ''}`}
+      onPointerLeave={()=>setSidebar(false)}
+      onPointerMove={event=>{
+        if (!showTheater || event.pointerType === 'touch') return;
+        const outside = event.clientX > (innerWidth <= 760 ? 64 : 186);
+        if (outside) {
+          if (sidebar) setSidebar(false);
+        } else if (!sidebar && (event.clientX <= 24 || event.nativeEvent.getCoalescedEvents?.().some(point=>point.clientX <= 24))) {
+          setSidebar(true);
+        }
+      }}>
+      <button className="sidebar-reveal" aria-label="Mostrar navegación" aria-expanded={sidebar} onPointerEnter={()=>setSidebar(true)} onClick={()=>setSidebar(true)}/>
+      <aside className="sidebar">
         <div>
           <p className="navigation-label">BIBLIOTECA</p>
           <nav aria-label="Biblioteca">

@@ -37,3 +37,9 @@ La barra flotante es ahora el diseño predeterminado para toda la aplicación. E
 ![Ventana compacta](phase4/player-compact.png)
 
 Se ejecutó el comando de GitHub del README en CachyOS y se verificó la revisión instalada `58cbe7f`, la validez de la entrada de escritorio y el arranque del renderer de esa instalación mediante `gtk-launch v-ampere`. La prueba se hizo en el equipo de desarrollo con las dependencias disponibles. Para otro PC se necesitan los requisitos descritos en [instalación](install.md).
+
+## Pulido de V1
+
+Se repitió la observación en Brave con [Big Buck Bunny](https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=35s). En dos capturas del borde inferior se distinguían el césped verde, una sombra móvil y el suelo naranja bajo los controles. La comparación fue visual. Se redujo el desenfoque, se eliminó la saturación adicional del halo y se ajustó la proyección sobre la barra según su ancho y posición. La referencia temporal sigue siendo la [medición anterior](lighting/README.md).
+
+ImageGen produjo tres claves por tema. Para conservar las imágenes originales se empaquetaron las variaciones de luz como dos mapas WebP por fondo. Retro utiliza recortes del medidor alineados al equipo. CSS interpola la intensidad de los mapas sobre la base y pausa el ciclo durante la reproducción. El fondo propio usa una copia local estática y una paleta adaptada a ambos modos de color.

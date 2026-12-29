@@ -12,7 +12,7 @@ function level(settings){
   const graph=filterGraph(settings);
   const out=join(work,'output.wav');
   execFileSync('mpv',['--no-config','--no-video','--ao=pcm','--ao-pcm-file='+out,
-    ...(graph?['--af=lavfi=['+graph+']']:[]),input],{timeout:5000});
+    ...(graph?['--af=lavfi=['+graph+']']:[]),input],{timeout:5000,killSignal:'SIGKILL'});
   const pcm=execFileSync('ffmpeg',['-v','error','-i',out,'-f','f32le','-ac','1','pipe:1']);
   let sum=0;
   for(let i=0;i<pcm.length;i+=4) sum+=pcm.readFloatLE(i)**2;

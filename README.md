@@ -7,7 +7,7 @@ A local music and video player for CachyOS. The frameless Electron window uses a
 With [prerequisites](docs/install.md) installed and GitHub CLI signed in to an account that can read this private repository, run as your regular user.
 
 ```bash
-gh api -H 'Accept: application/vnd.github.raw+json' 'repos/RavenCore99/V-Ampere/contents/install.sh?ref=V1' | bash
+installer=$(gh api -H 'Accept: application/vnd.github.raw+json' 'repos/RavenCore99/V-Ampere/contents/install.sh?ref=V1') && bash -c "$installer"
 ```
 
 Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O** to open files and **Ctrl+Shift+O** to watch another folder. Click the glass control in the title bar to adjust translucency. The compact button toggles a small player and restores the previous size.
@@ -15,6 +15,10 @@ Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O*
 ## Appearance and playback
 
 Open **Ajustes** in the title bar to choose a skin, follow the system color scheme, change the player layout, show the title over media or set interface sound volume. The default is Cyber-Prism with system colors, floating controls and the normal playback title hidden. Choose **Clásico** to restore the full-width transport. Each album uses its own cover palette when available.
+
+The five built-in backgrounds animate between light keyframes. The five-second launch sequence follows your current theme. Click or press a key to skip it. Reduced motion skips the intro and keeps the backgrounds static.
+
+In **Ajustes → Fondo propio**, choose a JPEG, PNG or WebP. Use 2560 × 1440 (16:9) with the subject near the center. The background fills the window and crops at the edges. V-Ampere stores an optimized copy locally and adapts the light and dark interface palettes. Choosing a built-in theme removes the saved copy. During playback, album art and video edges drive the ambient lighting.
 
 | Keys | Action |
 | --- | --- |
