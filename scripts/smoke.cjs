@@ -97,6 +97,11 @@ app.once('browser-window-created',(_,win)=>{
   web.once('did-finish-load',async()=>{
     try {
       await wait('window.amp && document.querySelector(".titlebar")');
+      const reducedMotion=await js('matchMedia("(prefers-reduced-motion: reduce)").matches');
+      if (!reducedMotion) {
+        await wait('document.querySelector(".launch img")');
+        assert.equal(await js('getComputedStyle(document.querySelector(".launch img")).animationDuration'),'5s');
+      }
       await js('window.amp.onEQ(ok=>window.eqOK=ok);window.amp.onState(s=>window.last=s);window.amp.onLibrary(l=>window.lib=l);window.amp.ready()');
       await wait('window.lib?.items.length===2 && !lib.scanning');
       await wait('document.querySelector(".app").dataset.colorMode==="system"');
@@ -106,11 +111,24 @@ app.once('browser-window-created',(_,win)=>{
       await wait('document.querySelector(".app:not(.light)")');
       await delay(450);
       if (await js('!!document.querySelector(".launch")')) {
-        assert.equal(await js('getComputedStyle(document.querySelector(".launch img")).animationDuration'),'5s');
         await delay(1400);
         await capture('launch');
         await wait('!document.querySelector(".launch")');
       }
+      // Hold transient IPC states long enough to inspect the computed animation.
+      const checkSweep=async selector=>{
+        await wait('document.querySelector('+JSON.stringify(selector)+')');
+        if (!reducedMotion) assert.equal(await js('getComputedStyle(document.querySelector('+JSON.stringify(selector)+')).animationName'),'sweep');
+      };
+      const library=await js('lib'), idle=await js('last');
+      web.send('library',{...library,items:[],scanning:true});
+      await checkSweep('.scan-skeleton .shimmer');
+      web.send('library',library);
+      await wait('lib.items.length===2 && !lib.scanning');
+      web.send('state',{...idle,path:audio,paused:false});
+      await checkSweep('.spectrum[data-loading]');
+      web.send('state',idle);
+      await wait('!document.querySelector(".spectrum[data-loading]")');
       await capture('library');
       await js('document.querySelectorAll("nav button")[1].click()');
       await wait('document.querySelector(".media-tile img")?.naturalWidth>0');
@@ -118,6 +136,16 @@ app.once('browser-window-created',(_,win)=>{
       await wait('document.querySelector(".library-header .artwork img")?.naturalWidth>0');
       await wait('document.querySelector(".album-view").style.getPropertyValue("--album-main").startsWith("#0000f")');
       await capture('album');
+      if (!reducedMotion) {
+        const settings=button('Ajustes');
+        const bounds=await js(settings+'.getBoundingClientRect().toJSON()');
+        win.focus();
+        web.sendInputEvent({type:'mouseMove',x:Math.round(bounds.x+bounds.width/2),y:Math.round(bounds.y+bounds.height/2)});
+        const transform='getComputedStyle('+settings+'.querySelector("svg")).transform';
+        await wait(transform+'!=="none"');
+        web.sendInputEvent({type:'mouseMove',x:560,y:200});
+        await wait(transform+'==="none"');
+      }
       await click('Ajustes');
       const selectSetting=(index,value)=>js(`{
         const field=document.querySelectorAll('.appearance-panel select')[${index}];
@@ -128,6 +156,7 @@ app.once('browser-window-created',(_,win)=>{
       await wait('document.querySelector(".app").dataset.player==="classic"');
       await selectSetting(1,'music');
       await wait('document.querySelector(".app").dataset.player==="music"');
+      const railColors=new Set();
       for(const skin of ['anime','retro','solaris','abyss','cyber']) {
         await js(`document.querySelector('input[value="${skin}"]').click()`);
         await wait(`document.querySelector('.app').dataset.skin==='${skin}'`);
@@ -142,6 +171,7 @@ app.once('browser-window-created',(_,win)=>{
             await image.decode();
           }
         })()`);
+        railColors.add(await js('getComputedStyle(document.querySelector(".timeline input")).getPropertyValue("--accent")'));
         const motion='document.querySelector(".app > .backdrop canvas")';
         await wait(motion+'.width>0');
         if (!await js('matchMedia("(prefers-reduced-motion: reduce)").matches')) {
@@ -153,7 +183,7 @@ app.once('browser-window-created',(_,win)=>{
             const pixel=(x,y)=>motion+'.getContext("2d").getImageData('+x+','+y+',1,1).data[3]';
             await js(`document.querySelector('.album-view').style.visibility='hidden';
               document.querySelector('.appearance-panel').style.visibility='hidden'`);
-            await wait(pixel(172,45)+'>100');
+            await wait(pixel(172,45)+'>100',160);
             fs.writeFileSync(join(root,'blink.png'),(await web.capturePage()).toPNG());
             await wait(pixel(114,164)+'>200',160);
             await capture('smile');
@@ -184,9 +214,25 @@ app.once('browser-window-created',(_,win)=>{
       assert.equal(await js('JSON.parse(localStorage.getItem("amp-wallpaper")).main'),'#cc3300');
       await js(`document.querySelector('input[value="cyber"]').click()`);
       await wait('!localStorage.getItem("amp-wallpaper")');
+      await web.executeJavaScript(`{
+        const start=OscillatorNode.prototype.start;
+        window.feedbackClicks=0;
+        OscillatorNode.prototype.start=function(...args) {
+          window.feedbackClicks++;
+          return start.apply(this,args);
+        };
+        const probe=document.createElement("button");
+        document.body.append(probe);
+        probe.click();
+        probe.remove();
+        OscillatorNode.prototype.start=start;
+        void 0;
+      }`,true);
+      assert.equal(await js('window.feedbackClicks'),1,'A UI click starts one haptic oscillator');
       await js('document.querySelector(".feedback-settings input").click()');
       await wait('localStorage.getItem("amp-feedback-muted")==="true" && document.querySelector(".feedback-settings input[type=range]").disabled');
       await js('document.querySelector(".feedback-settings input").click()');
+      assert.equal(railColors.size,5);
       await capture('settings');
       await click('Cerrar ajustes');
       await capture('music-album');
@@ -216,7 +262,21 @@ app.once('browser-window-created',(_,win)=>{
       const mesh='document.querySelector(".mesh i").style.transform';
       const before=await js(mesh);
       await contrast();
+      const chrome='document.querySelector(".titlebar")';
+      const stageHeight='document.querySelector(".media-stage").offsetHeight';
+      const initialHeight=await js(stageHeight);
+      win.focus();
+      const moveTop=y=>web.sendInputEvent({type:'mouseMove',x:600,y});
+      moveTop(220);
+      await wait(chrome+'.getBoundingClientRect().bottom<2');
       await capture('audio-lit');
+      moveTop(8);
+      await wait(chrome+'.getBoundingClientRect().bottom>=43');
+      moveTop(28);
+      await capture('audio-title');
+      assert.equal(await js(stageHeight),initialHeight);
+      moveTop(220);
+      await wait(chrome+'.getBoundingClientRect().bottom<2');
       assert(await js('document.querySelector(".spectrum").offsetWidth>500'));
       const trace='document.querySelector(".spectrum canvas").toDataURL()';
       const wave=await js(trace);
@@ -262,6 +322,7 @@ app.once('browser-window-created',(_,win)=>{
       await js('window.eqOK=null;document.querySelector(".eq-toolbar input").click()');
       await wait('window.eqOK===true');
       await click('Cerrar ecualizador');
+      await wait('!document.querySelector(".eq").open');
       const key=(key,ctrlKey=false)=>js(`window.dispatchEvent(new KeyboardEvent("keydown",{key:${JSON.stringify(key)},ctrlKey:${ctrlKey},cancelable:true}))`);
       await key('r');
       await wait(button('Aleatorio')+'.getAttribute("aria-pressed")==="true"');
@@ -279,13 +340,28 @@ app.once('browser-window-created',(_,win)=>{
         format.value="wav";format.dispatchEvent(new Event("change",{bubbles:true}))`);
       await wait('document.querySelector(".export-footer button:enabled")');
       await capture('export');
+      web.send('export-state',{status:'running',files:[{path:audio,status:'running',progress:12}]});
+      await checkSweep('.export-summary:has(progress)');
+      web.send('export-state',{status:'cancelled',files:[]});
+      await wait('document.querySelector(".export-footer button.primary:enabled")');
       await js('document.querySelector(".export-footer button").click()');
       await wait('document.querySelector(".export-file-status.done")');
       assert(fs.readdirSync(output).some(f=>f.endsWith('.wav')));
       await click('Cerrar conversión');
       await click('Modo oscuro');
-      await click('Pausar');
+      await wait(energy+'>.12');
+      const release='document.querySelector(".spectrum[data-release]")';
+      await key(' ');
+      await wait(release);
+      const startEnergy=await js(energy);
+      await delay(950);
+      const halfway=await js(energy);
+      assert(halfway>0 && halfway<startEnergy,'Wave coasts after pause');
       await wait(energy+'===0');
+      await wait('!'+release);
+      const settled=await js(trace);
+      await delay(160);
+      assert.equal(settled===await js(trace),true,'Wave is stationary');
       await wait('last.paused');
       await js('window.amp.control("seek",5);window.amp.control("volume",34)');
       await wait('Math.abs(last.position-5)<0.3 && last.volume===34');
@@ -298,6 +374,10 @@ app.once('browser-window-created',(_,win)=>{
       await wait(energy+'>0.08');
       await click('Detener');
       await wait('!last.path');
+      await wait(release+'?.offsetWidth>0');
+      await delay(750);
+      assert(await js(energy+'>0 && '+release+'.style.opacity<1'),'Wave fades after stop');
+      await wait('!'+release+' && '+energy+'===0');
       await js('document.querySelectorAll("nav button")[2].click()');
       await wait('document.querySelector(".video-thumb img")?.naturalWidth>0');
       await click('Reproducir Color');
@@ -316,6 +396,17 @@ app.once('browser-window-created',(_,win)=>{
       assert(new Set(colors).size > 50, 'Spatially distinct lighting');
       await click('Pausar');
       await wait('last.paused');
+      await key('Home');
+      await wait('last.position<0.4');
+      await key('ArrowRight');
+      await wait('last.paused && Math.abs(last.position-5)<.4');
+      await key('ArrowLeft');
+      await wait('last.position<0.4');
+      const volume=await js('last.volume');
+      await key('ArrowUp');
+      await wait('last.volume===' + Math.min(100,volume+5));
+      await key('ArrowDown');
+      await wait('last.volume===' + volume);
       const rect = await js('document.querySelector(".timeline input").getBoundingClientRect().toJSON()');
       function pointer(type, fraction, dy=0) {
         web.sendInputEvent({type,button:'left',clickCount:1,x:Math.round(rect.left+fraction*rect.width),
@@ -329,8 +420,18 @@ app.once('browser-window-created',(_,win)=>{
       pointer('mouseMove',.25,-30);
       pointer('mouseUp',.25,-30);
       await wait('last.paused && Math.abs(last.position-3)<.4');
+      const framePath=join(root,'frame.png');
+      dialog.showSaveDialog=async()=>({filePath:framePath,canceled:false});
+      await js('window.dispatchEvent(new KeyboardEvent("keydown",{key:"S",shiftKey:true,cancelable:true}))');
+      for(let i=0;i<60 && (!fs.existsSync(framePath) || !fs.readFileSync(framePath).subarray(-8,-4).equals(Buffer.from("IEND")));i++) await delay(50);
+      assert.deepEqual(require('electron').nativeImage.createFromPath(framePath).getSize(),{width:480,height:270});
+      assert(await js('last.paused && !!last.path'));
+      const beforeStep=await js('last.position');
+      await key('e');
+      await wait('last.paused && last.position>'+beforeStep);
+
       await click('Reproducir');
-      await click('Pantalla completa');
+      await key('f');
       await wait('last.fullscreen && document.querySelector("#video-frame").clientHeight>300');
       const sidebar='document.querySelector(".sidebar").getBoundingClientRect().right';
       await wait(sidebar+'<=2');
@@ -341,7 +442,7 @@ app.once('browser-window-created',(_,win)=>{
       await wait(sidebar+'>150');
       web.sendInputEvent({type:'mouseMove',x:450,y:180});
       await wait(sidebar+'<=2');
-      await click('Salir de pantalla completa');
+      await js('document.querySelector("#video-frame").dispatchEvent(new MouseEvent("dblclick",{bubbles:true,button:0}))');
       await wait('!last.fullscreen');
       await delay(320);
       await click('Modo claro');
@@ -355,15 +456,46 @@ app.once('browser-window-created',(_,win)=>{
       await wait('innerHeight>230');
       await click('Detener');
       await wait('getComputedStyle('+ambient+').opacity==="0"');
+      const subFile=join(root,'cue.srt');
+      fs.writeFileSync(subFile,'1\n00:00:00,000 --> 00:00:08,000\nTest\n');
       const syncFile=join(videos,'Sincronía.mp4');
       generate('color=black:s=320x180:r=60:d=9','-f','lavfi','-i','anullsrc=d=9',
-        '-f','lavfi','-i','sine=frequency=220:duration=9','-map','0:v','-map','1:a','-map','2:a',
+        '-f','lavfi','-i','sine=frequency=220:duration=9','-i',subFile,'-map','0:v','-map','1:a','-map','2:a','-map','3:s','-c:s','mov_text',
         '-disposition:a:0','0','-disposition:a:1','default',
         '-vf', "drawbox=color=white:t=fill:enable='between(t,3,6)'",
         '-af', "volume=0:enable='between(t,3,6)'",'-c:v','libx264','-g','180','-c:a','aac',syncFile);
       await wait('lib.items.length===3 && !lib.scanning');
       await js('window.amp.play('+JSON.stringify(syncFile)+')');
       await wait('last.position>.3 && '+energy+'>.1');
+      await wait('last.aid===2');
+      await key('b');
+      await wait('last.aid===1');
+      await wait('document.querySelector(".track-notice")?.textContent.includes("Audio 1")');
+      await capture('audio-cue');
+      await key('i',true);
+      await wait('document.querySelector(".media-info[open]")?.textContent.includes("Sincronía")');
+      await key('j',true);
+      await wait('document.querySelector(".media-info")?.textContent.includes("Hz")');
+      await capture('codecs');
+      await key('Escape');
+      await wait('!document.querySelector(".media-info")');
+      if(await js('last.sid===1')) { await key('v'); await wait('last.sid===0'); }
+      await key('v');
+      await wait('last.sid===1 && document.querySelector(".track-notice svg.lucide-closed-caption")');
+      await capture('sub-cue');
+      assert(await js('getComputedStyle(document.querySelector(".track-notice")).pointerEvents==="none"'));
+      await key('v');
+      await wait('last.sid===0 && document.querySelector(".track-notice")?.textContent.includes("desactivados")');
+      await key('p',true);
+      await wait('document.querySelector(".track-settings select")?.value==="1"');
+      await js('const selectAudio=document.querySelector(".track-settings select");selectAudio.value="2";selectAudio.dispatchEvent(new Event("change",{bubbles:true}))');
+      await wait('last.aid===2');
+      await key('Escape');
+      await wait('!document.querySelector(".track-settings")');
+      await key('k');
+      await wait('last.audioDelay===0.05');
+      await key('j');
+      await wait('last.audioDelay===0');
       const red=ambient+'.getContext("2d").getImageData(48,0,1,1).data[0]';
       await js('window.amp.control("seek",4)');
       await wait('last.position>4.3 && last.position<5.9 && '+energy+'<.01 && '+red+'>200');
@@ -378,6 +510,25 @@ app.once('browser-window-created',(_,win)=>{
       await click('Detener');
       fs.unlinkSync(syncFile);
       await wait('lib.items.length===2');
+      const sample=join(videos,'Color.mkv');
+      const server=require('node:http').createServer((req,res)=>{
+        res.writeHead(200,{'Content-Type':'video/x-matroska','Content-Length':fs.statSync(sample).size});
+        fs.createReadStream(sample).pipe(res);
+      });
+      server.listen(0,'127.0.0.1');
+      await require('node:events').once(server,'listening');
+      try {
+        await key('n',true);
+        await wait('document.querySelector(".network-source[open]")');
+        const submit=url=>js(`{const input=document.querySelector('#network-url');input.value=${JSON.stringify(url)};input.form.requestSubmit()}`);
+        await submit('file:///tmp/invalid');
+        await wait('document.querySelector(".network-source [role=alert]")');
+        await submit('http://127.0.0.1:'+server.address().port+'/sample.mkv');
+        await wait('last.network && last.video && last.position>.3 && !last.error');
+        await key('s');
+        await wait('!last.path && !last.tracks.length');
+      } finally { server.close(); server.closeAllConnections(); }
+      console.log('PASS: inspector, CC, audio, frame step, PNG and HTTP playback');
       const longFile = join(videos,'Largo.mkv');
       generate('color=red:size=64x36:rate=1:duration=7200','-c:v','ffv1',longFile);
       await wait('lib.items.length===3 && !lib.scanning');

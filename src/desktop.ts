@@ -6,6 +6,8 @@ export interface MediaItem {
   title: string;
   artist: string;
   album: string;
+  container?: string;
+  size?: number;
   kind: 'audio' | 'video';
   duration: number;
   codec: string;
@@ -21,6 +23,14 @@ export interface Library {
 }
 
 export interface Playback {
+  stats?: {sampleRate:number; channels:number; audioRate:number; videoRate:number; fps:number; drops:number};
+  network: boolean;
+  video: boolean;
+  tracks: {type:'audio'|'sub';id:number;lang:string;codec:string;forced:boolean;title:string}[];
+  aid:number;
+  sid:number;
+  audioDelay:number;
+  subDelay:number;
   path: string;
   paused: boolean;
   position: number;
@@ -53,10 +63,12 @@ interface Desktop {
   equalizer(settings:Settings): void;
   action(name: 'minimize' | 'maximize' | 'close' | 'pin' | 'fullscreen' | 'mini'): void;
   open(folder: boolean): void;
+  openNetwork(url: string): Promise<{ok:boolean;error?:string}>;
+  saveFrame(): Promise<{ok:boolean;error?:string}>;
   drop(files: File[]): void;
   removeFolder(path: string): void;
   play(path: string): void;
-  control(name: 'toggle' | 'stop' | 'seek' | 'volume' | 'mute', value?: number): void;
+  control(name: 'aid' | 'sid' | 'audioDelay' | 'subDelay' | 'frame-step' | 'toggle' | 'stop' | 'seek' | 'volume' | 'mute', value?: number): void;
   ready(): void;
   onLibrary(callback: (library: Library) => void): () => void;
   onState(callback: (playback: Playback) => void): () => void;
@@ -72,6 +84,8 @@ declare global {
 export const desktop = window.amp;
 
 export const initialPlayback: Playback = {
+  network:false, video:false,
+  tracks:[], aid:0, sid:0, audioDelay:0, subDelay:0,
   path: '', paused: true, position: 0, duration: 0, volume: 100, muted: false,
   ended: false, error: '', pinned: false, maximized: false, fullscreen: false,
 };

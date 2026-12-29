@@ -10,11 +10,13 @@ export function sample(width: number, height: number, rgba: Uint8Array, colors =
     const size = vertical ? width : height;
     const step = Math.max(1,Math.floor(size/180));
     for (let depth=0; depth<size*.24; depth+=step) {
+      // Ignore an isolated logo or compression speck in an otherwise black bar.
+      let lit = 0;
       for (let j=1; j<16; j++) {
         const x=vertical ? depth : Math.floor(width*j/16);
         const y=vertical ? Math.floor(height*j/16) : depth;
         const a=4*(y*width+x), b=rgba.length-4-a;
-        if (Math.max(rgba[a],rgba[a+1],rgba[a+2],rgba[b],rgba[b+1],rgba[b+2])>18)
+        if (Math.max(rgba[a],rgba[a+1],rgba[a+2],rgba[b],rgba[b+1],rgba[b+2])>18 && ++lit >= 2)
           return depth/size;
       }
     }

@@ -410,3 +410,29 @@
 .audio-stage > .artwork { width:min(64cqw,68cqh,440px); }
 .is-fullscreen .audio-stage .spectrum { bottom:min(10%,88px); height:min(10cqh,88px); }
 .is-fullscreen .audio-stage > .artwork { width:min(64cqw,55cqh,440px); }
+
+/* Keep the compact window's drag bar and fullscreen behavior unchanged. */
+@media (min-height:396px) {
+  .app[data-auto-title] { grid-template-rows:minmax(0,1fr) auto; }
+  .app[data-auto-title] .titlebar {
+    position:absolute; inset:0 0 auto; z-index:7;
+    transform:translateY(-100%); opacity:0; pointer-events:none;
+    -webkit-app-region:no-drag;
+  }
+  .app[data-auto-title][data-top-open] .titlebar,
+  .app[data-auto-title] .titlebar:has(:focus-visible) {
+    transform:none; opacity:1; pointer-events:auto; -webkit-app-region:drag;
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .app[data-auto-title] .titlebar { transition:transform .18s ease-out,opacity .16s; }
+  }
+}
+.app:not(.audio-lit) .spectrum:not([data-release]) { display:none; }
+.audio-stage .spectrum i {
+  background:linear-gradient(var(--band-color),white 50%,var(--band-color));
+  box-shadow:0 0 7px var(--band-color);
+}
+
+.track-settings { min-inline-size:0; margin:8px 0; border:var(--edge); border-radius:var(--skin-radius); }
+.track-settings input { min-width:0; flex:1; }
+.track-settings output { font-variant-numeric:tabular-nums; min-width:9ch; text-align:right; }

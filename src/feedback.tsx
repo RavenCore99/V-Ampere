@@ -24,6 +24,10 @@ function tap(frequency: number, strength: number) {
   source.stop(now + .05);
 }
 
+export function playSliderFeedback() {
+  tap(1250,.07);
+}
+
 function feedback(event: Event) {
   if (!(event.target instanceof Element)) return;
   const button = event.target.closest('button:enabled, input[type=checkbox]:enabled');
@@ -34,7 +38,7 @@ function feedback(event: Event) {
   if (performance.now() - lastTick < 85) return;
   if (event.type === 'input') {
     if (!event.target.matches('input[type=range]')) return;
-    tap(1250,.07);
+    playSliderFeedback();
   } else {
     if (!button || (event instanceof MouseEvent && event.relatedTarget instanceof Node &&
         button.contains(event.relatedTarget))) return;

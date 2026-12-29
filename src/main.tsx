@@ -1,3 +1,5 @@
+import {MediaInfo} from './MediaInfo';
+import {TrackSettings, TrackNotice} from './Tracks';
 import { titleInk } from './colors';
 import { ambientLight } from './ambient';
 import {
@@ -13,16 +15,18 @@ import logo from '../assets/brand/logo.png';
 import { basename, desktop, initialPlayback, type Library, type MediaItem, time } from './desktop';
 import { usePages } from './pages';
 import { skins, skinWallpaper, useAlbumColors, useAppearance, type ColorMode, type PlayerLayout, type Skin } from './appearance';
-import { FeedbackSettings } from './feedback';
+import { FeedbackSettings, playSliderFeedback } from './feedback';
 import { usePlaybackShortcuts } from './shortcuts';
 import {AudioLight} from './AudioLight';
 import {Equalizer} from './Equalizer';
 import {Export} from './Export';
+import {NetworkSource} from './NetworkSource';
 import { Backdrop, Launch, useWallpaper } from './Wallpaper';
 import './style.css';
 import './themes.css';
 import './phase3.css';
 import './appearance.css';
+import './interaction.css';
 
 type View = 'tracks' | 'albums' | 'videos' | 'theater';
 type Loop = 'off' | 'all' | 'one';
@@ -59,7 +63,14 @@ function App() {
   const [album, setAlbum] = useState<string | null>(null);
   const [queue, setQueue] = useState<string[]>([]);
   const [showQueue, setShowQueue] = useState(false);
-  const [panel, setPanel] = useState<'glass' | 'folders' | 'eq' | 'export' | 'settings' | null>(null);
+  const [panel, setPanel] = useState<'info' | 'codecs' | 'glass' | 'folders' | 'eq' | 'export' | 'settings' | 'network' | null>(null);
+  const [captureError,setCaptureError] = useState('');
+  useEffect(()=>{
+    if (!captureError) return;
+    const timeout=setTimeout(()=>setCaptureError(''),3000);
+    return ()=>clearTimeout(timeout);
+  },[captureError]);
+  const [topOpen,setTopOpen] = useState(false);
   const [sidebar,setSidebar] = useState(false);
   const appearance = useAppearance();
   const wallpaper = useWallpaper();
@@ -111,7 +122,12 @@ function App() {
 
   // Playback position updates should not rebuild the library indexes.
   const byPath = useMemo(() => new Map(library.items.map(item => [item.path, item])), [library.items]);
-  const active = byPath.get(playback.path);
+  const networkItem: MediaItem | undefined = playback.network ? {
+    path:playback.path, title:new URL(playback.path).hostname, artist:'', album:'',
+    kind:playback.video ? 'video' : 'audio', duration:playback.duration,
+    codec:'Red', width:canvas.current?.width ?? 0, height:canvas.current?.height ?? 0,
+  } : undefined;
+  const active = networkItem ?? byPath.get(playback.path);
   const activeTitle = active?.title || (playback.path ? basename(playback.path) : 'Sin reproducción');
   const isVideo = active?.kind === 'video';
   const showTheater = view === 'theater';
@@ -196,6 +212,8 @@ function App() {
   const toggleShuffle = () => setShuffle(!shuffle);
   const cycleLoop = () => setLoop(loop === 'off' ? 'all' : loop === 'all' ? 'one' : 'off');
   usePlaybackShortcuts({
+    openInfo: setPanel,
+    playback, openSettings:()=>setPanel('settings'),
     toggleQueue, toggleShuffle, cycleLoop,
     openEqualizer: () => { if (innerHeight > 395) setPanel('eq'); },
     panel,
@@ -206,6 +224,12 @@ function App() {
     closePanel: () => setPanel(null),
     closeQueue: () => setShowQueue(false),
     openExport: () => { if (innerHeight > 395) setPanel('export'); },
+    openNetwork: () => { if (desktop) setPanel('network'); },
+    saveFrame: () => {
+      setCaptureError('');
+      void desktop?.saveFrame().then(result=>setCaptureError(result.error || ''),
+        ()=>setCaptureError('No se pudo guardar la captura.'));
+    },
     focusSearch: () => {
       if (showTheater) setView('tracks');
       requestAnimationFrame(() => search.current?.focus());
@@ -257,14 +281,23 @@ function App() {
   const albumColors = useAlbumColors(portrait);
   const title = album && view === 'albums' ? portrait?.album ?? 'Álbumes' : views[view].label;
 
+  const autoTitle = showTheater && !!playback.path && !playback.fullscreen;
+  useEffect(()=>{ if (!autoTitle) setTopOpen(false); },[autoTitle]);
   const lit = playback.path && !playback.error && !playback.ended;
-  return <div data-skin={animatedSkin ?? 'custom'} data-player={layout} data-color-mode={mode}
+  return <div data-auto-title={autoTitle || undefined}
+    data-top-open={autoTitle && (topOpen || panel==='settings' || panel==='glass') || undefined}
+    onPointerLeave={()=>setTopOpen(false)}
+    data-skin={animatedSkin ?? 'custom'} data-player={layout} data-color-mode={mode}
     className={`app ${hideTitle && !playback.fullscreen && playback.path ? 'hide-playback-title' : ''} ${lightMode?'light':''} ${lit ? (isVideo?'lit':'lit audio-lit') : ''} ${playback.fullscreen ? 'is-fullscreen' : ''} ${showQueue ? 'queue-open' : ''}`}
     style={{ '--glass': glass / 100, '--skin-wallpaper': skinWallpaper(skin), ...wallpaper.style } as CSSProperties}
     onKeyDownCapture={event=>{
       if (event.key==='Tab' || event.key.startsWith('Arrow')) event.currentTarget.dataset.keyboard='true';
     }}
     onPointerMove={event=>{
+      if (autoTitle) {
+        if (event.clientY<=16 && !topOpen) setTopOpen(true);
+        else if (event.clientY>54 && topOpen) setTopOpen(false);
+      }
       if (event.currentTarget.dataset.keyboard) delete event.currentTarget.dataset.keyboard;
     }}
     onPointerDown={event=>{delete event.currentTarget.dataset.keyboard}}
@@ -310,6 +343,7 @@ function App() {
           <option value="light">Claro</option>
         </select>
       </label>
+      <TrackSettings state={playback}/>
       <fieldset className="skin-selector">
         <legend>Tema visual</legend>
         {(Object.keys(skins) as Skin[]).map(id => <label key={id} style={{ '--wallpaper': skinWallpaper(id) } as CSSProperties}>
@@ -451,8 +485,10 @@ function App() {
           <h1 hidden={hideTitle && !playback.fullscreen && !!playback.path}>{activeTitle}</h1>
           {!playback.fullscreen && <IconButton label="Pantalla completa" onClick={() => desktop?.action('fullscreen')}><Maximize size={18} /></IconButton>}
         </div>
-        <div className={`media-stage ${isVideo ? 'video-stage' : 'audio-stage'}`} onDoubleClick={() => desktop?.action('fullscreen')}>
-          <div className="spectrum" hidden={isVideo || !playback.path} aria-hidden="true">
+        <div className={`media-stage ${isVideo ? 'video-stage' : 'audio-stage'}`} onDoubleClick={event => {
+          if (event.button === 0) desktop?.action('fullscreen');
+        }}>
+          <div className="spectrum" hidden={isVideo} aria-hidden="true">
             <canvas width={1440} height={144}/>
             {Array.from({length:72},(_,i)=><i key={i}/>)}
           </div>
@@ -466,7 +502,7 @@ function App() {
         <div className="page-area" ref={queuePages.area}>
         {availableQueue.length ? <ol>{availableQueue.slice(queuePages.start,queuePages.end).map((path, offset) => {
           const index = queuePages.start + offset;
-          const item = byPath.get(path);
+          const item = path === networkItem?.path ? networkItem : byPath.get(path);
           const name = item?.title || basename(path);
           return <li key={path} className={path === playback.path ? 'current' : ''}>
             <button className="queue-track" aria-label={`Reproducir ${name}`} onClick={() => item ? play(item) : desktop?.play(path)}><Artwork item={item} /><span><strong>{name}</strong><small>{path === playback.path ? 'En reproducción' : item?.artist || (item?.duration ? time(item.duration) : '')}</small></span></button>
@@ -481,7 +517,11 @@ function App() {
       </aside>}
     </div>
 
+    <TrackNotice state={playback}/>
+    {(panel==='info' || panel==='codecs') && <MediaInfo item={active} state={playback} page={panel}
+      change={setPanel} close={()=>setPanel(null)}/>}
     {playback.error && <div className="notice" role="status"><span>{playback.error}</span></div>}
+    {captureError && !playback.error && <div className="notice" role="status"><span>{captureError}</span></div>}
     <footer className="player" data-idle={!playback.path || undefined} aria-label="Controles de reproducción">
       <div className="player-light" aria-hidden="true"><canvas ref={playerLight} width={64} height={1} /></div>
       <button className="now-playing" aria-label="Ver reproducción actual" title="Ver reproducción actual" onClick={() => switchView('theater')}>
@@ -510,7 +550,10 @@ function App() {
             }}
             onChange={event => seek(+event.target.value)}
             onPointerUp={event => {
-              if (event.currentTarget.hasPointerCapture(event.pointerId)) seek(pointerTime(event));
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                seek(pointerTime(event));
+                playSliderFeedback();
+              }
               setScrubbing(null);
             }}
             onLostPointerCapture={() => setScrubbing(null)}
@@ -531,6 +574,7 @@ function App() {
     </footer>
     <Equalizer open={panel==='eq'} close={()=>setPanel(null)}/>
     <Export open={panel==='export'} close={()=>setPanel(null)} currentPath={playback.path}/>
+    {panel==='network' && <NetworkSource close={()=>setPanel(null)}/>}
     <AudioLight path={lit && !isVideo?playback.path:undefined} art={active?.art}/>
     <canvas ref={ambient} className="ambient" aria-hidden="true" />
     {dragging && <div className="drop-target"><FolderPlus size={36} /><strong>Suelta tus archivos o carpetas</strong></div>}

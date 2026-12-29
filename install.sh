@@ -8,8 +8,11 @@ bin=${XDG_BIN_HOME:-$HOME/.local/bin}
 apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 case ${1:-} in
   --local) prerequisites=(node npm g++ pkg-config mpv ffmpeg ffprobe) ;;
+  --revision)
+    [[ ${2:-} =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected a full V1 commit hash.' >&2; exit 2; }
+    prerequisites=(gh git node npm g++ pkg-config mpv ffmpeg ffprobe) ;;
   '') prerequisites=(gh git node npm g++ pkg-config mpv ffmpeg ffprobe) ;;
-  *) echo "Usage: bash install.sh [--local]" >&2; exit 2 ;;
+  *) echo "Usage: bash install.sh [--local | --revision SHA]" >&2; exit 2 ;;
 esac
 for command in "${prerequisites[@]}"; do
   command -v "$command" >/dev/null || { echo "Missing prerequisite: $command" >&2; exit 1; }
@@ -34,7 +37,13 @@ if [[ ${1:-} == --local ]]; then
 else
   git -c credential.https://github.com.helper= -c 'credential.https://github.com.helper=!gh auth git-credential' clone --quiet --depth 1 --branch V1 "$repo" "$release/source"
   cd "$release/source"
-  npm ci
+  revision=$(git rev-parse HEAD)
+  if [[ ${1:-} == --revision && $revision != "${2:-}" ]]; then
+    echo 'V1 changed while downloading. Run the install command again.' >&2
+    exit 1
+  fi
+  echo "Building V-Ampere V1 at $revision"
+  npm ci --include=dev
   node node_modules/electron/install.js
   npm run build
 fi

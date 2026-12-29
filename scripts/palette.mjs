@@ -37,3 +37,53 @@ edges.forEach((color,side)=>{
 assert.equal(sample(size,size,pixels.fill(0),buffer),buffer);
 assert(buffer.every(v=>v===0));
 console.log('PASS: four independent edge colors, reusable frame buffers');
+
+import {measureBands,releaseGain,releaseMs} from '../src/waveform.ts';
+const spectrum=new Uint8Array(512), levels=new Float32Array(3);
+for (const [band,hz] of [80,900,6400].entries()) {
+  spectrum.fill(0);
+  spectrum[Math.round(hz*1024/24000)]=255;
+  measureBands(spectrum,levels);
+  assert.deepEqual(Array.from(levels),[0,1,2].map(i=>Number(i===band)));
+}
+assert.equal(releaseGain(0),1);
+assert.equal(releaseGain(releaseMs/2),.5);
+assert.equal(releaseGain(releaseMs),0);
+for(let ms=1;ms<=releaseMs;ms++) assert(releaseGain(ms)<releaseGain(ms-1));
+console.log('PASS: bass, mid and treble isolation and monotonic release');
+
+// A single bright mark in a cinema bar must not turn the whole perimeter black.
+const marked=new Uint8Array(640*360*4);
+marked.fill(255,640*40*4,640*320*4);
+marked.set([255,255,255],4*(640*10+320));
+assert(sample(640,360,marked).every(v=>v===255),'isolated mark in a black bar');
+
+// Exercise the projection as well as the sampler. Four quadrants meet at
+// the center, so every corner and both halves of each side have known colors.
+const {ambientLight}=await import('../src/ambient.ts');
+const rect=()=>({left:0,top:0,width:960,height:600});
+const canvas=()=>({
+  getBoundingClientRect:rect,parentElement:{getBoundingClientRect:rect},
+  getContext(){return this},
+  createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},
+  putImageData(image){this.data=image.data},clearRect(){this.data.fill(0)}
+});
+globalThis.ResizeObserver=class {observe(){} disconnect(){}};
+const halo=canvas(),bar=canvas(),video={...canvas(),width:256,height:160};
+const engine=ambientLight(halo,video,{querySelector:()=>({getBoundingClientRect:()=>({width:0})})},()=>{},bar);
+const frame=new Uint8Array(video.width*video.height*4);
+for(let y=0;y<160;y++) for(let x=0;x<256;x++)
+  frame.set(edges[Number(x>=128)+2*Number(y>=80)],4*(y*256+x));
+engine.frame(frame,true);
+for(const y of [0,14,45,59]) for(const x of [0,23,72,95]){
+  const i=4*(y*96+x);
+  assert.deepEqual([...halo.data.slice(i,i+3)],edges[Number(x>=48)+2*Number(y>=30)]);
+}
+assert.deepEqual([...bar.data.slice(0,3)],edges[2]);
+assert.deepEqual([...bar.data.slice(-4,-1)],edges[3]);
+engine.reset();
+engine.frame(frame.fill(0),false);
+assert(halo.data.every((v,i)=>i%4===3||v===0));
+engine.dispose();
+delete globalThis.ResizeObserver;
+console.log('PASS: marked cinema bars, corners, four sides, transport and seek reset');

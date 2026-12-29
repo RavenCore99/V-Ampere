@@ -5,15 +5,17 @@ The private V1 branch requires a GitHub account with repository access and Node.
 On a new CachyOS machine, install dependencies and sign in first.
 
 ```bash
-sudo pacman -S --needed github-cli git nodejs npm gcc pkgconf mpv ffmpeg xdg-user-dirs
+sudo pacman -S --needed github-cli git nodejs npm gcc pkgconf mpv ffmpeg xdg-user-dirs desktop-file-utils gtk3 nss alsa-lib libxss
 gh auth login
 ```
 
 Run the following line as your regular user. It fetches and executes the installer from V1, so use it only if you trust that branch.
 
 ```bash
-installer=$(gh api -H 'Accept: application/vnd.github.raw+json' 'repos/RavenCore99/V-Ampere/contents/install.sh?ref=V1') && bash -c "$installer"
+rev=$(gh api repos/RavenCore99/V-Ampere/commits/V1 --jq .sha) && installer=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/RavenCore99/V-Ampere/contents/install.sh?ref=$rev") && bash -c "$installer" install.sh --revision "$rev"
 ```
+
+The command resolves the V1 commit first and checks that the installer and downloaded source match. If V1 changes during installation, repeat the command.
 
 Launch **V-Ampere** from your desktop menu or run `~/.local/bin/v-ampere`. You can pass local media paths as arguments. The installer requires no sudo and does not change default file associations. It downloads Electron and builds the native helper and renderer locally. Rerun the command to update.
 

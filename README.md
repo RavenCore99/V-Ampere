@@ -1,13 +1,13 @@
 # V-Ampere
 
-A local music and video player for CachyOS. The frameless Electron window uses a custom title bar with native window actions. Switch between tracks, albums, video and theater, or resize down to the compact transport.
+A music and video player for CachyOS. The frameless Electron window uses a custom title bar with native window actions. Switch between tracks, albums, video and theater, or resize down to the compact transport.
 
 ## Install from GitHub
 
 With [prerequisites](docs/install.md) installed and GitHub CLI signed in to an account that can read this private repository, run as your regular user.
 
 ```bash
-installer=$(gh api -H 'Accept: application/vnd.github.raw+json' 'repos/RavenCore99/V-Ampere/contents/install.sh?ref=V1') && bash -c "$installer"
+rev=$(gh api repos/RavenCore99/V-Ampere/commits/V1 --jq .sha) && installer=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/RavenCore99/V-Ampere/contents/install.sh?ref=$rev") && bash -c "$installer" install.sh --revision "$rev"
 ```
 
 Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O** to open files and **Ctrl+Shift+O** to watch another folder. Click the glass control in the title bar to adjust translucency. The compact button toggles a small player and restores the previous size.
@@ -28,7 +28,13 @@ In **Ajustes → Fondo propio**, choose a JPEG, PNG or WebP. Use 2560 × 1440 (1
 | Up / down, Home | Adjust volume, return to start |
 | Ctrl+L, Ctrl+E, Ctrl+R | Queue, equalizer, converter |
 | Ctrl+F, Ctrl+O, Ctrl+Shift+O | Search, open file, open folder |
+| Ctrl+N, Shift+S, E | Open a direct HTTP(S) media address, save the video frame as PNG, step one frame |
+| Ctrl+I, Ctrl+J, Ctrl+P | Media information, live codec details, settings |
+| B, V | Cycle audio or subtitles, including subtitles off |
+| J / K, G / H | Decrease / increase audio or subtitle delay by 50 ms |
 | Escape, Ctrl+Q | Dismiss the active panel or fullscreen, quit |
+
+Audio and CC indicators briefly show the confirmed track or delay. Use **Ajustes → Pistas y sincronización** for direct selection. Network playback uses direct media URLs, excludes embedded credentials and does not add addresses to the library. PNG captures use the rendered resolution, including subtitles without the app controls.
 
 Double-click the media to toggle fullscreen. Interface sounds begin after the first user interaction and can be muted independently.
 

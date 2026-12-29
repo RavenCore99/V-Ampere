@@ -1,9 +1,11 @@
 const {app,BrowserWindow,dialog,ipcMain,protocol,net,screen,nativeImage} = require('electron');
 const {join,resolve} = require('node:path');
 const {pathToFileURL} = require('node:url');
+const {writeFile} = require('node:fs/promises');
 const {Library} = require('./library.cjs');
 const {createExporter} = require('./export.cjs');
 const {Player} = require('./player.cjs');
+const {networkURL} = require('./network.cjs');
 
 app.setName('V-Ampere');
 app.commandLine.appendSwitch('enable-transparent-visuals');
@@ -88,10 +90,47 @@ app.whenReady().then(()=>{
     const result = await dialog.showOpenDialog(win,{properties:[folder?'openDirectory':'openFile','multiSelections']});
     if (!result.canceled) await open(result.filePaths);
   });
+  let networkItem;
+  handle('open-network',value=>{
+    const path = networkURL(value);
+    if (!path) return {ok:false,error:'Introduce una dirección HTTP o HTTPS válida.'};
+    networkItem = {path,duration:0,network:true};
+    player.play(networkItem);
+    return {ok:true};
+  });
+  let savingFrame = false;
+  handle('save-frame',async()=>{
+    if (savingFrame) return {ok:false};
+    const frame = player.latestFrame;
+    if (!frame) return {ok:false,error:'Todavía no hay un fotograma de video para guardar.'};
+    savingFrame = true;
+    try {
+      const stamp = new Date().toISOString().replace(/[:.]/g,'-');
+      const result = await dialog.showSaveDialog(win,{
+        title:'Guardar captura de video',
+        defaultPath:join(app.getPath('pictures'),'V-Ampere-'+stamp+'.png'),
+        filters:[{name:'Imagen PNG',extensions:['png']}],
+      });
+      if (result.canceled || !result.filePath) return {ok:false};
+      const {width,height,rgba} = frame;
+      const bgra = Buffer.from(rgba);
+      for (let i=0;i<bgra.length;i+=4) {
+        bgra[i] = rgba[i+2];
+        bgra[i+2] = rgba[i];
+      }
+      const image = nativeImage.createFromBitmap(bgra,{width,height});
+      await writeFile(result.filePath,image.toPNG());
+      return {ok:true};
+    } catch {
+      return {ok:false,error:'No se pudo guardar la captura.'};
+    } finally {
+      savingFrame = false;
+    }
+  });
   on('drop',open);
   on('remove-folder',dir=>library.remove(dir));
   on('play',path=>{
-    const item = library.items.get(path);
+    const item = path === networkItem?.path ? networkItem : library.items.get(path);
     if (item) player.play(item);
     else report('El archivo ya no está en la biblioteca.');
   });

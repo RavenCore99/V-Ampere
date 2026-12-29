@@ -1,7 +1,12 @@
 import {useEffect} from 'react';
-import {desktop} from './desktop';
+import {desktop,type Playback} from './desktop';
 
 interface Actions {
+  playback: Playback;
+  openInfo(page:'info'|'codecs'): void;
+  openSettings(): void;
+  openNetwork(): void;
+  saveFrame(): void;
   panel: string | null;
   fullscreen: boolean;
   showQueue: boolean;
@@ -33,7 +38,13 @@ export function usePlaybackShortcuts(actions: Actions) {
         return;
       }
       if (command && key === 'r') event.preventDefault();
-      const globalCommand = command && ['o','f','r','e','l'].includes(key);
+      if (command && !event.altKey && !event.shiftKey && (key==='i' || key==='j') &&
+          (!actions.panel || actions.panel==='info' || actions.panel==='codecs')) {
+        event.preventDefault();
+        actions.openInfo(key==='i'?'info':'codecs');
+        return;
+      }
+      const globalCommand = command && ['o','f','r','e','l','p','n'].includes(key);
       if (actions.panel || (!globalCommand && event.target instanceof HTMLElement &&
           (event.target.matches('input, textarea, select') || event.target.isContentEditable))) return;
 
@@ -44,6 +55,8 @@ export function usePlaybackShortcuts(actions: Actions) {
       } else if (key === 'arrowup' || key === 'arrowdown') {
         action = () => desktop?.control('volume', Math.max(0, Math.min(100, actions.volume + (key === 'arrowup' ? 5 : -5))));
       } else if (command && !event.altKey) {
+        if (key === 'p') action = actions.openSettings;
+        if (key === 'n' && !event.shiftKey) action = actions.openNetwork;
         if (key === 'e') action = actions.openEqualizer;
         if (key === 'l') action = actions.toggleQueue;
         if (key === 'r') action = actions.openExport;
@@ -52,12 +65,25 @@ export function usePlaybackShortcuts(actions: Actions) {
         if (key === 'q') action = () => desktop?.action('close');
       } else if (!event.altKey && !command) {
         switch (key) {
+          case 'b': case 'v': action = () => {
+            const id=key==='b'?'aid':'sid';
+            const ids=actions.playback.tracks.filter(t=>t.type===(id==='aid'?'audio':'sub')).map(t=>t.id);
+            if (!ids.length) return;
+            if (id==='sid') ids.push(0);
+            desktop?.control(id,ids[(ids.indexOf(actions.playback[id])+1)%ids.length]);
+          }; break;
+          case 'j': case 'k': case 'g': case 'h': action = () => {
+            const delay=key==='j'||key==='k'?'audioDelay':'subDelay';
+            desktop?.control(delay,actions.playback[delay]+(key==='j'||key==='g'?-.05:.05));
+          }; break;
+          case 'e': action = () => desktop?.control('frame-step'); break;
           case ' ': case 'mediaplaypause': action = actions.toggle; break;
           case 'r': action = actions.toggleShuffle; break;
           case 'l': action = actions.cycleLoop; break;
           case 'f': action = () => desktop?.action('fullscreen'); break;
           case 'm': action = () => desktop?.control('mute'); break;
-          case 's': case 'mediastop': action = () => desktop?.control('stop'); break;
+          case 's': action = event.shiftKey ? actions.saveFrame : () => desktop?.control('stop'); break;
+          case 'mediastop': action = () => desktop?.control('stop'); break;
           case 'n': case 'mediatracknext': action = () => actions.advance(1); break;
           case 'p': case 'mediatrackprevious': action = () => actions.advance(-1); break;
           case 'home': action = () => actions.seek(0); break;

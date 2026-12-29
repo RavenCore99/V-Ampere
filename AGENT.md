@@ -132,17 +132,28 @@ A hot-swappable theme engine controlling color tokens, glass refraction, typogra
 - [x] Mejorar el reproductor en pantalla normal de reproduccion (no completa), el ocultar el titulo del contenido y el reproductor debe captar dynamic lightning, debe ser el reproductor inferior practicamente parte del dynamic lightning, a la vez que podemos cambiar el diseño al estilo Apple Music (ver carpeta referencias/)
 - [x] Para el apartado de albums, como se mencionaba, al igual que apple music, al abrir el album, debera mostrarse toda esa seccion tomando los colores fuertes de la portada para ambientar esa seccion del album, debe aplicar a todos los temas, fuentes adaptativas y aplicar a temas claro y oscuro
 - [x] hacer que el tema global sea adaptativo en funcion al sistema del usuario
-- [ ] Mejorar rasgos generales de dynamic Lightning para que agarre bien los colores en base a los frames en 360 grados (usar el navegador de brave como indica el inicio del documento y probar con videos diferentes para tomar bien referencias.)
-- [ ] Add AI shimmer loaders, UI haptic sound effects, boot intro animation, and full VLC keyboard shortcuts.
+- [x] Mejorar rasgos generales de dynamic Lightning para que agarre bien los colores en base a los frames en 360 grados (usar el navegador de brave como indica el inicio del documento y probar con videos diferentes para tomar bien referencias.) [Brave y proyección local](docs/brave-check.md)
+- [x] Add AI shimmer loaders, UI haptic sound effects, boot intro animation, and full VLC keyboard shortcuts.
+  - [x] Shimmer de indexación, espectro y conversión, sonidos de interfaz, intro y atajos de §4.5. [Pruebas de Electron](scripts/smoke.cjs)
+  - [x] Completar los [atajos de VLC del proyecto](docs/vlc/panels.md). Se verificaron captura (Shift+S), abrir red (Ctrl+N), información y códecs (Ctrl+I, Ctrl+J).
 - [x] Mejorar las animaciones globales en general e interaccion con clics del usuario
 - [x] asegurarse que el dynamic lightning tomen TODA la app al reproducir contenido aplicando los colores en funcion del contenido a todo el sistema.
 - [x] Performance profiling (RAM/CPU optimization on CachyOS) and final push to `V1`.
 - [x] La app debe ya funcionar al 100%, poder estar ya instalada como una app para no desplegarla con comando "npm start", debe aparecer 100% funcional en el panel de aplicaciones de cachyOS. Entonces es necesario desde git el poder instalarla con un comando facil en otro PC con cachyOS.
 - [x] Test de audio y video. [Pruebas, mediciones y límites](docs/phase4-vision.md)
 
-### Phase 5: The Future *(Optional — depends on completion of all previous development phases)*
+### Phase 5: Engine for subtitles and audio channel
+
+- [x] Usar MCP de REA para localizar como VLC puede sincronizar subtitulos y pistas de audio en otros idiomas al elegirlos [Pruebas y límites](docs/phase5-tracks.md)
+- [x] Hay peliculas o series que al descargarse traen en su data las pistas de subtitulos y pistas para audio, por lo que es necesario comprobar como funciona. en la ruta /home/raven/Vídeos/pruebas/ dejare un episodio de una serie el cual tiene multiples pistas de audio y subtitulos para que entiendas como funciona. (omitir los subtitulos del opening que inicia del minuto 0 hasta el 1:30, esos subtitulos estan incrustados ya en el video). [Pruebas y límites](docs/phase5-tracks.md)
+- [x] cuando comprendas el funcionamiento, aplicarlo a la app y verificar que funcione bien con el episodio haciendo pruebas variadas para comprobar que al cambiar las pistas de audio funcionen y los subtitulos tambien se apliquen. [Pruebas y límites](docs/phase5-tracks.md)
+- [x] comprobar que el motor de pistas y subtitulos no rompan componentes de la app ni apartados visuales
+- [x] Mejorar animaciones en general para dar la experiencia mas pulida, mejoraria los iconos de interaccion de la superior derecha, les daria una mini animacion al pasar el cursor
+- [x] mejoraria el slider de reproduccion principal (el que avanza cuando se reproduce algo) y esas secciones, podriamos adaptarlos para que vayan en base al tema elegido y que se noten mejor el dynamic lightning.
+- [x] Mostrar avisos de audio y CC tras confirmar el cambio de pista. [Pruebas de integración](docs/phase5-tracks.md#integración-en-electron)
+
+### Phase 6: The Future *(Optional — depends on completion of all previous development phases)*
 - [ ] Make the app available for image visualization.
 - [ ] Implement adaptive background color depending on the displayed image.
 - [ ] Add image editing tools (crop/cut, export, drawing, blur, text, and more).
 
-  

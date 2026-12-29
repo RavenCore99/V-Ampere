@@ -1,0 +1,21 @@
+.network-source {
+  margin:auto;
+  width:min(440px,calc(100% - 24px));
+  max-height:calc(100% - 24px);
+  padding:clamp(8px,3vw,18px);
+  color:var(--text);
+  background:var(--surface);
+  border:var(--edge);
+  border-radius:var(--skin-radius);
+}
+.network-source::backdrop { background:#05081780; backdrop-filter:blur(5px); }
+.network-source form { display:grid; gap:8px; }
+.network-source h2 { font-size:16px; margin:0; }
+.network-source input {
+  padding:6px 10px;
+  border:var(--edge);
+  border-radius:var(--skin-radius);
+  color:inherit;
+  background:var(--surface);
+}
+.network-source-actions { display:flex; justify-content:flex-end; gap:8px; }

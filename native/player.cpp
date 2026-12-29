@@ -34,8 +34,31 @@ static double number(mpv_handle* mp, const char* key) {
     return mpv_get_property(mp, key, MPV_FORMAT_DOUBLE, &value) < 0 ? 0 : value;
 }
 
+// Keep libmpv track IDs separate from the FFmpeg stream index used by the meter.
+static void list_tracks(mpv_handle* mp) {
+    int count = number(mp, "track-list/count");
+    for (int i = 0; i < count; ++i) {
+        auto prefix = "track-list/" + std::to_string(i) + "/";
+        auto field = [&](const char* name) {
+            char* raw = mpv_get_property_string(mp, (prefix + name).c_str());
+            std::string value = raw ? raw : "";
+            mpv_free(raw);
+            for (char& c : value) if (static_cast<unsigned char>(c) < 32) c = ' ';
+            return value;
+        };
+        auto type = field("type");
+        if (type != "audio" && type != "sub") continue;
+        std::cout << "track " << type << '\t' << field("id") << '\t' << field("lang")
+                  << '\t' << field("codec") << '\t' << field("forced") << '\t'
+                  << field("title").substr(0, 256) << std::endl;
+    }
+}
+
 int main(int argc, char** argv) {
-    if (argc != 5 || argv[1][0] != '/') return 1;
+    if (argc != 5) return 1;
+    const std::string source(argv[1]);
+    const bool network = source.starts_with("https://") || source.starts_with("http://");
+    if (!network && !source.starts_with('/')) return 1;
     auto mp = mpv_create();
     if (!mp) return 2;
     mpv_set_option_string(mp, "config", "no");
@@ -44,6 +67,11 @@ int main(int argc, char** argv) {
     mpv_set_option_string(mp, "vo", "libmpv");
     mpv_set_option_string(mp, "hwdec", "auto-safe");
     mpv_set_option_string(mp, "audio-display", "no");
+    if (network) {
+        if (mpv_set_option_string(mp, "access-references", "no") < 0 ||
+            mpv_set_option_string(mp, "autoload-files", "no") < 0 ||
+            mpv_set_option_string(mp, "ytdl", "no") < 0) return 8;
+    }
     mpv_set_option_string(mp, "volume", argv[2]);
     mpv_set_option_string(mp, "mute", argv[3]);
     if (std::getenv("V_AMPERE_TEST_AUDIO")) mpv_set_option_string(mp, "ao", "null");
@@ -80,6 +108,14 @@ int main(int argc, char** argv) {
                 if (cmd == "ack") { credit = true; continue; }
                 else if (cmd == "toggle") mpv_command_string(mp, "cycle pause");
                 else if (cmd == "mute") mpv_command_string(mp, "cycle mute");
+                else if (cmd.starts_with("aid ") || cmd.starts_with("sid ")) {
+                    mpv_set_property_string(mp, cmd.substr(0,3).c_str(), cmd.c_str()+4);
+                }
+                else if (cmd.starts_with("audio-delay ") || cmd.starts_with("sub-delay ")) {
+                    auto space = cmd.find(' ');
+                    mpv_set_property_string(mp, cmd.substr(0,space).c_str(), cmd.c_str()+space+1);
+                }
+                else if (cmd == "frame-step") mpv_command_string(mp, "frame-step");
                 else if (cmd.starts_with("eq ")) {
                     std::string af = cmd.size() == 3 ? "" : "lavfi=[" + cmd.substr(3) + "]";
                     int result = mpv_set_property_string(mp, "af", af.c_str());
@@ -95,7 +131,10 @@ int main(int argc, char** argv) {
         for (;;) {
             auto ev = mpv_wait_event(mp, 0);
             if (ev->event_id == MPV_EVENT_NONE) break;
-            if (ev->event_id == MPV_EVENT_FILE_LOADED) ready = true;
+            if (ev->event_id == MPV_EVENT_FILE_LOADED) {
+                ready = true;
+                list_tracks(mp);
+            }
             if (ev->event_id == MPV_EVENT_SEEK) {
                 std::cout << "seeking" << std::endl;
                 next = 0;
@@ -147,7 +186,12 @@ int main(int argc, char** argv) {
             int64_t audio_index = -1;
             mpv_get_property(mp, "current-tracks/audio/ff-index", MPV_FORMAT_INT64, &audio_index);
             std::cout << "time " << number(mp, "time-pos") << ' ' << number(mp, "duration")
-                      << ' ' << paused << ' ' << number(mp, "volume") << ' ' << mute << ' ' << audio_index << std::endl;
+                      << ' ' << paused << ' ' << number(mp, "volume") << ' ' << mute << ' ' << audio_index
+                      << ' ' << number(mp, "current-tracks/audio/id") << ' ' << number(mp, "current-tracks/sub/id")
+                      << ' ' << number(mp, "audio-delay") << ' ' << number(mp, "sub-delay")
+                      << ' ' << number(mp, "audio-params/samplerate") << ' ' << number(mp, "audio-params/channel-count")
+                      << ' ' << number(mp, "audio-bitrate") << ' ' << number(mp, "video-bitrate")
+                      << ' ' << number(mp, "container-fps") << ' ' << number(mp, "frame-drop-count") << std::endl;
             next = mpv_get_time_us(mp) + 120000;
         }
     }

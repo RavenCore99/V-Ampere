@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('amp',{
   equalizer:eq=>ipcRenderer.send('control','equalizer',eq),
   ready:()=>ipcRenderer.send('ready'),
   open:folder=>ipcRenderer.send('open',folder),
+  openNetwork:url=>ipcRenderer.invoke('open-network',url),
+  saveFrame:()=>ipcRenderer.invoke('save-frame'),
   action:name=>ipcRenderer.send('action',name),
   drop:files=>ipcRenderer.send('drop',Array.from(files,file=>webUtils.getPathForFile(file))),
   removeFolder:path=>ipcRenderer.send('remove-folder',path),
