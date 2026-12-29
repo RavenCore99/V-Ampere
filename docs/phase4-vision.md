@@ -35,3 +35,5 @@ La barra flotante es ahora el diseño predeterminado para toda la aplicación. E
 ![Audio en modo claro](phase4/player-light.png)
 
 ![Ventana compacta](phase4/player-compact.png)
+
+Se ejecutó el comando de GitHub del README en CachyOS y se verificó la revisión instalada `58cbe7f`, la validez de la entrada de escritorio y el arranque del renderer de esa instalación mediante `gtk-launch v-ampere`. La prueba se hizo en el equipo de desarrollo con las dependencias disponibles. Para otro PC se necesitan los requisitos descritos en [instalación](install.md).
