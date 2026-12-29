@@ -1,3 +1,6 @@
+import {Images} from 'lucide-react';
+import {ImagePanel} from './ImagePanel';
+import type {Photo} from './desktop';
 import {MediaInfo} from './MediaInfo';
 import {TrackSettings, TrackNotice} from './Tracks';
 import { titleInk } from './colors';
@@ -63,7 +66,8 @@ function App() {
   const [album, setAlbum] = useState<string | null>(null);
   const [queue, setQueue] = useState<string[]>([]);
   const [showQueue, setShowQueue] = useState(false);
-  const [panel, setPanel] = useState<'info' | 'codecs' | 'glass' | 'folders' | 'eq' | 'export' | 'settings' | 'network' | null>(null);
+  const [photo,setPhoto] = useState<Photo>();
+  const [panel, setPanel] = useState<'images' | 'info' | 'codecs' | 'glass' | 'folders' | 'eq' | 'export' | 'settings' | 'network' | null>(null);
   const [captureError,setCaptureError] = useState('');
   useEffect(()=>{
     if (!captureError) return;
@@ -95,6 +99,7 @@ function App() {
     let path = '';
     const listeners = [
       light.dispose,
+      desktop.onImage(file=>{setPhoto(file); setPanel('images');}),
       desktop.onSeeking(light.reset),
       desktop.onLibrary(setLibrary),
       desktop.onState(state => {
@@ -395,6 +400,7 @@ function App() {
               const { label, icon: Icon } = views[destination];
               return <button key={destination} aria-current={view === destination ? 'page' : undefined} onClick={() => switchView(destination)}><Icon size={16} /><span>{label}</span></button>;
             })}
+            <button aria-label="Imágenes" title="Imágenes" onClick={()=>setPanel('images')}><Images size={16}/><span>Imágenes</span></button>
           </nav>
         </div>
         <div className="sidebar-bottom">
@@ -572,6 +578,7 @@ function App() {
         <IconButton label="Abrir archivo" className="icon-button compact-open" onClick={() => desktop?.open(false)}><FolderOpen size={17} /></IconButton>
       </div>
     </footer>
+    {panel==='images' && <ImagePanel photo={photo} close={()=>{setPhoto(undefined); setPanel(null);}}/>}
     <Equalizer open={panel==='eq'} close={()=>setPanel(null)}/>
     <Export open={panel==='export'} close={()=>setPanel(null)} currentPath={playback.path}/>
     {panel==='network' && <NetworkSource close={()=>setPanel(null)}/>}

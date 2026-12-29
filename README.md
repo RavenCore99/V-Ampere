@@ -4,10 +4,10 @@ A music and video player for CachyOS. The frameless Electron window uses a custo
 
 ## Install from GitHub
 
-With [prerequisites](docs/install.md) installed and GitHub CLI signed in to an account that can read this private repository, run as your regular user.
+Run this line in a CachyOS terminal as your regular desktop user. [Installation details](docs/install.md)
 
 ```bash
-rev=$(gh api repos/RavenCore99/V-Ampere/commits/V1 --jq .sha) && installer=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/RavenCore99/V-Ampere/contents/install.sh?ref=$rev") && bash -c "$installer" install.sh --revision "$rev"
+curl -fsSL https://raw.githubusercontent.com/RavenCore99/V-Ampere/V1/install.sh | bash
 ```
 
 Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O** to open files and **Ctrl+Shift+O** to watch another folder. Click the glass control in the title bar to adjust translucency. The compact button toggles a small player and restores the previous size.

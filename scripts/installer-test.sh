@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Exercise the curl pipeline and prompts without modifying system packages.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$(mktemp -d)
+trap 'rm -rf -- "$root"' EXIT
+export XDG_DATA_HOME="$root/data" XDG_BIN_HOME="$root/bin" TERM=xterm-256color
+unset V_AMPERE_DATA_HOME NO_COLOR V_AMPERE_MOTION
+mkdir "$root/mock"
+cp install.sh "$root/"
+cd "$root"
+export PATH="$root/mock:$PATH"
+cat > "$root/mock/pacman" <<'MOCK'
+#!/bin/bash
+printf 'nodejs>=22.12\nmpv\n'
+exit 127
+MOCK
+cat > "$root/mock/sudo" <<'MOCK'
+#!/bin/bash
+[[ -t 0 && $* == 'pacman -S --needed nodejs mpv' ]]
+MOCK
+cat > "$root/mock/curl" <<'MOCK'
+#!/bin/bash
+[[ -z ${BROKEN:-} ]] || exit 1
+tar czf - --files-from /dev/null
+MOCK
+cat > "$root/mock/npm" <<'MOCK'
+#!/bin/bash
+set -eu
+[[ $PWD == "$XDG_DATA_HOME"/v-ampere/releases/*/source ]] || exit 1
+if [[ $1 == ci ]]; then
+  mkdir -p node_modules/electron
+  touch node_modules/electron/install.js
+  sleep .25
+else
+  mkdir -p dist assets/brand node_modules/{.v-ampere,electron/dist}
+  echo html >dist/index.html
+  echo image >assets/brand/logo.png
+  ln -s /usr/bin/true node_modules/.v-ampere/player
+  ln -s /usr/bin/true node_modules/electron/dist/electron
+fi
+MOCK
+chmod +x "$root"/mock/*
+script -qec 'cat install.sh | bash' /dev/null >"$root/tty"
+grep -q '⠋' "$root/tty"
+grep -q '38;5;231m━' "$root/tty"
+grep -q '100%' "$root/tty"
+grep -qF '[?25h' "$root/tty"
+desktop-file-validate "$XDG_DATA_HOME/applications/v-ampere.desktop"
+"$XDG_BIN_HOME/v-ampere"
+base=$XDG_DATA_HOME/v-ampere
+current=$(readlink "$base/current")
+if BROKEN=1 NO_COLOR=1 script -qec 'cat install.sh | bash' /dev/null >"$root/failure"; then exit 1; fi
+grep -q '×  Download V1' "$root/failure"
+! grep -q '⠋' "$root/failure"
+[[ $(readlink "$base/current") == "$current" && $(ls -1 "$base/releases" | wc -l) == 1 ]]
+echo 'PASS package selection, interactive prompts, animation, desktop entry and failed update recovery'

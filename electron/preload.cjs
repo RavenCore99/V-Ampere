@@ -10,6 +10,9 @@ function listen(channel, fn) {
   return () => ipcRenderer.removeListener(channel,listener);
 }
 contextBridge.exposeInMainWorld('amp',{
+  pickImage:()=>ipcRenderer.send('pick-image'),
+  onImage:fn=>listen('image',fn),
+  saveImage:(name,format,data)=>ipcRenderer.invoke('save-image',name,format,data),
   pickExportFiles:()=>ipcRenderer.invoke('export:pick-files'),
   pickExportFolder:()=>ipcRenderer.invoke('export:pick-folder'),
   startExport:request=>ipcRenderer.invoke('export:start',request),

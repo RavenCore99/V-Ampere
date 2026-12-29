@@ -1,30 +1,27 @@
-# CachyOS installation
+# Install V-Ampere on CachyOS
 
-The private V1 branch requires a GitHub account with repository access and Node.js 22.12 or newer.
-
-On a new CachyOS machine, install dependencies and sign in first.
+Open a terminal as your regular user on the target PC. Run this line.
 
 ```bash
-sudo pacman -S --needed github-cli git nodejs npm gcc pkgconf mpv ffmpeg xdg-user-dirs desktop-file-utils gtk3 nss alsa-lib libxss
-gh auth login
+curl -fsSL https://raw.githubusercontent.com/RavenCore99/V-Ampere/V1/install.sh | bash
 ```
 
-Run the following line as your regular user. It fetches and executes the installer from V1, so use it only if you trust that branch.
+Approve missing packages if pacman asks. Only this step uses sudo.
 
-```bash
-rev=$(gh api repos/RavenCore99/V-Ampere/commits/V1 --jq .sha) && installer=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/RavenCore99/V-Ampere/contents/install.sh?ref=$rev") && bash -c "$installer" install.sh --revision "$rev"
-```
+Wait for **100%** and open **V-Ampere** from Applications.
 
-The command resolves the V1 commit first and checks that the installer and downloaded source match. If V1 changes during installation, repeat the command.
+Run the same command to update.
 
-Launch **V-Ampere** from your desktop menu or run `~/.local/bin/v-ampere`. You can pass local media paths as arguments. The installer requires no sudo and does not change default file associations. It downloads Electron and builds the native helper and renderer locally. Rerun the command to update.
+The command executes the public V1 installer. Use it only if you trust this repository.
 
-Releases live under `~/.local/share/v-ampere/releases`. The `current` symlink changes after a successful build. For rollback, point it to a previous release's `source` directory. Remove obsolete releases when you no longer need them. Each includes its own dependencies.
+It downloads the source, installs locked npm dependencies and Electron, then builds the player.
 
-To uninstall, remove the launcher, `~/.local/share/applications/v-ampere.desktop`, and the V-Ampere release directory. Adjust these paths if you set `XDG_DATA_HOME`, `XDG_BIN_HOME` or `V_AMPERE_DATA_HOME`. Library folder preferences and cached covers remain under the Electron user data directory. Removing a watched folder in the app never deletes the original media.
+No GitHub account, checkout or file transfer is required.
 
-## Install an existing checkout
+The launcher is `~/.local/bin/v-ampere`. Previous builds stay under `~/.local/share/v-ampere/releases`.
 
-With dependencies already installed in the checkout, run `bash install.sh --local`. This builds the working tree and copies the renderer, playback helper, Electron runtime and file watcher into a new user release. The launcher keeps working when the original checkout is unmounted. Run the same command again to install later local changes.
+The current release changes only after verification. Default file associations stay unchanged.
 
-Verify the entry with `desktop-file-validate ~/.local/share/applications/v-ampere.desktop` and launch it with `gtk-launch v-ampere` on a standard XDG desktop.
+For plain output set `V_AMPERE_MOTION=0` or `NO_COLOR=1` on the Bash process.
+
+Developers with a prepared checkout can use `bash install.sh --local`.

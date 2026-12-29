@@ -1,0 +1,36 @@
+dialog.images {
+  --photo: var(--accent);
+  margin: auto;
+  width: min(96vw, 1600px);
+  height: 94dvh;
+  max-width: none;
+  max-height: none;
+  color: inherit;
+  background: var(--tool-bg,#121821);
+  border: var(--edge);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.images[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto }
+.images::backdrop { background:#050810bc; backdrop-filter:blur(14px) }
+.images header,.photo-tools,.images button,.images [role=status] { display:flex; align-items:center; gap:8px }
+.images header,.images footer { padding:10px 16px }
+.images header span { margin:0 auto 0 10px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--muted) }
+.images button,.images select,.images input:not([type=range]) { padding:8px; border-radius:8px; background:#8899aa18 }
+.images button svg { width:17px; height:17px }
+.images button:hover,.images button[aria-pressed=true] { background:color-mix(in srgb,var(--accent) 20%,transparent); color:var(--accent) }
+.images .photo-save { background:var(--accent); color:#10151b; padding-inline:14px }
+.images select { margin-left:auto }
+.images option { background:var(--tool-bg,#121821) }
+.images input { width:100px; accent-color:var(--accent) }
+.images input[type=color] { width:35px; height:32px; padding:2px }
+.photo-tools { flex-wrap:wrap; gap:5px }
+.images [role=status] { font-size:12px; color:var(--muted); justify-content:center; margin-bottom:8px }
+.photo-stage { container-type:size; position:relative; display:grid; place-items:center; overflow:hidden; background:color-mix(in srgb,var(--photo) 26%,#080a11) }
+.photo-bounds { position:relative; min-width:1px; min-height:1px }
+.photo-light { position:absolute; width:200%; height:200%; max-width:none; inset:-50%; filter:blur(4cqmin) saturate(1.4); opacity:.82; mask-image:radial-gradient(ellipse closest-side,#000 56%,transparent 100%); pointer-events:none }
+.photo-surface { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair; box-shadow:0 8px 32px #0005; background:repeating-conic-gradient(#232631 0 25%,#1a1e28 0 50%) 0/20px 20px }
+.photo-bounds i { position:absolute; pointer-events:none; outline:1px solid white; box-shadow:0 0 0 100vmax #0006 }
+.images .photo-empty { flex-direction:column; background:transparent; color:#d7e0ec; padding:24px }
+.images .photo-empty svg { width:40px; height:40px; color:var(--accent); margin-bottom:8px }
+@media(max-height:400px) { .images header,.images footer {padding:3px} .images [role=status] {margin:0} }

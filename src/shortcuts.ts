@@ -31,6 +31,7 @@ export function usePlaybackShortcuts(actions: Actions) {
       if (event.defaultPrevented || event.isComposing) return;
       const key = event.key.toLowerCase();
       const command = event.ctrlKey || event.metaKey;
+      if (actions.panel==='images') return;
       if (key === 'escape') {
         if (actions.panel) actions.closePanel();
         else if (actions.fullscreen) desktop?.action('fullscreen');

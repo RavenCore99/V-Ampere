@@ -50,7 +50,11 @@ interface Frame {
   rgba: Uint8Array;
 }
 
+export type Photo = {name:string; bytes:Uint8Array};
 interface Desktop {
+  pickImage(): void;
+  onImage(callback:(photo:Photo)=>void): ()=>void;
+  saveImage(name:string,format:string,data:Uint8Array): Promise<boolean>;
   pickExportFiles(): Promise<string[]>;
   pickExportFolder(): Promise<string>;
   startExport(request: ExportRequest): Promise<{ok:boolean;error?:string}>;

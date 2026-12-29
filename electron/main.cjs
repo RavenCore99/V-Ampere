@@ -1,7 +1,7 @@
 const {app,BrowserWindow,dialog,ipcMain,protocol,net,screen,nativeImage} = require('electron');
-const {join,resolve} = require('node:path');
+const {join,resolve,basename,extname} = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {writeFile} = require('node:fs/promises');
+const {writeFile,readFile,stat} = require('node:fs/promises');
 const {Library} = require('./library.cjs');
 const {createExporter} = require('./export.cjs');
 const {Player} = require('./player.cjs');
@@ -74,7 +74,35 @@ app.whenReady().then(()=>{
     if (image.isEmpty()) return null;
     return image.resize({width:32,height:32}).toBitmap();
   });
+  const images = ['png','jpg','jpeg','webp','avif','bmp','gif','ico','apng','jfif'];
+  const isImage = path=>images.includes(extname(path).slice(1).toLowerCase());
+  async function showImage(path) {
+    const info = await stat(path);
+    if (!info.isFile()) return false;
+    if (info.size > 128*1024*1024) throw Error('Imagen demasiado grande');
+    send('image',{name:basename(path),bytes:await readFile(path)});
+    return true;
+  }
+  on('pick-image',async()=>{
+    const result = await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Imágenes',extensions:images}]});
+    if (!result.canceled) await showImage(result.filePaths[0]);
+  });
+  handle('save-image',async(name,format,data)=>{
+    if (!['png','jpeg','webp'].includes(format) || !(data instanceof Uint8Array)) return false;
+    const result = await dialog.showSaveDialog(win,{
+      defaultPath:join(app.getPath('pictures'),basename(name,extname(name))+'-edit.'+format),
+      filters:[{name:format.toUpperCase(),extensions:[format]}],
+    });
+    if (result.canceled) return false;
+    await writeFile(result.filePath,data);
+    return true;
+  });
   const open = async paths=>{
+    const photo = paths.find(isImage);
+    if (photo && await showImage(photo)) {
+      paths = paths.filter(path=>!isImage(path));
+      if (!paths.length) return;
+    }
     const first = await library.add(paths);
     if (first) player.play(first);
   };

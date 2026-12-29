@@ -1,58 +1,139 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Install into a new versioned directory, switching the launcher only after a successful build.
-repo=https://github.com/RavenCore99/V-Ampere.git
+# Keep prompts on the terminal even when the script arrives through curl.
+mode=${1:-remote}
+ref=V1
 base=${V_AMPERE_DATA_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/v-ampere}
 bin=${XDG_BIN_HOME:-$HOME/.local/bin}
 apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
-case ${1:-} in
-  --local) prerequisites=(node npm g++ pkg-config mpv ffmpeg ffprobe) ;;
-  --revision)
-    [[ ${2:-} =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected a full V1 commit hash.' >&2; exit 2; }
-    prerequisites=(gh git node npm g++ pkg-config mpv ffmpeg ffprobe) ;;
-  '') prerequisites=(gh git node npm g++ pkg-config mpv ffmpeg ffprobe) ;;
-  *) echo "Usage: bash install.sh [--local | --revision SHA]" >&2; exit 2 ;;
-esac
-for command in "${prerequisites[@]}"; do
-  command -v "$command" >/dev/null || { echo "Missing prerequisite: $command" >&2; exit 1; }
-done
-node -e 'const [a,b]=process.versions.node.split(".").map(Number); if(a<22 || (a===22 && b<12)) process.exit(1)' || { echo 'Node.js 22.12 or newer is required.' >&2; exit 1; }
-pkg-config --exists mpv || { echo 'libmpv development headers and pkg-config metadata are required (CachyOS: mpv).' >&2; exit 1; }
-mkdir -p "$base/releases" "$bin" "$apps"
-release=$(mktemp -d "$base/releases/release.XXXXXXXX")
-complete=0
-cleanup() { if [[ $complete == 0 ]]; then rm -rf -- "$release"; fi; }
-trap cleanup EXIT
-if [[ ${1:-} == --local ]]; then
-  cd "$(dirname "${BASH_SOURCE[0]}")"
-  npm run build
-  # Copy a self-contained runtime even when node_modules is a symlink on a game drive.
-  mkdir -p "$release/source"/{assets/brand,node_modules/electron}
-  cp -a dist electron package.json "$release/source/"
-  cp assets/brand/logo.png "$release/source/assets/brand/"
-  cp -a node_modules/{chokidar,readdirp,.v-ampere} "$release/source/node_modules/"
-  cp -a node_modules/electron/dist "$release/source/node_modules/electron/"
-  cd "$release/source"
-else
-  git -c credential.https://github.com.helper= -c 'credential.https://github.com.helper=!gh auth git-credential' clone --quiet --depth 1 --branch V1 "$repo" "$release/source"
-  cd "$release/source"
-  revision=$(git rev-parse HEAD)
-  if [[ ${1:-} == --revision && $revision != "${2:-}" ]]; then
-    echo 'V1 changed while downloading. Run the install command again.' >&2
-    exit 1
+release='' complete=0 step=0 total=5 animated=0
+mint='' violet='' reset=''
+fail() { printf '  ×  %s\n' "$*" >&2; exit 1; }
+cleanup() {
+  if (( animated )); then printf '\r\033[K\033[?25h%s' "$reset"; fi
+  if [[ -n $release && $complete == 0 ]]; then
+    rm -rf -- "$release"
+    rm -f -- "$base/current.new.$$"
   fi
-  echo "Building V-Ampere V1 at $revision"
-  npm ci --include=dev
-  node node_modules/electron/install.js
-  npm run build
-fi
-[[ -x node_modules/electron/dist/electron && -x node_modules/.v-ampere/player && -f dist/index.html && -f assets/brand/logo.png ]] || { echo 'Build is incomplete.' >&2; exit 1; }
-node -e 'require("chokidar")'
-# The symlink replacement is atomic on the same filesystem.
-ln -s "$release/source" "$base/current.new.$$"
-mv -Tf "$base/current.new.$$" "$base/current"
-complete=1
+}
+
+# Only completed stages fill the bar. The light moving across it is activity.
+frame() {
+  local tick=$1 label=$2 i bar='' ink pulse='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+  local symbol=${pulse:tick%10:1}
+  if (( step == total )); then symbol=▶; fi
+  local colors=(81 80 79 78 117 111 105 141 177 207)
+  for ((i=0;i<20;i++)); do
+    ink=239
+    if (( i < step*20/total )); then ink=${colors[(i+tick/3)%10]}; fi
+    case $(( (tick+24-i)%24 )) in
+      0) ink=231 ;; 1) ink=159 ;; 2) ink=111 ;;
+    esac
+    printf -v bar '%s\033[38;5;%sm━' "$bar" "$ink"
+  done
+  printf '\r\033[K  %s%s  %s%s %3d%%  %s' "$mint" "$symbol" "$bar" "$reset" "$((step*100/total))" "$label"
+}
+stage() {
+  local label=$1 tick=0 pid
+  shift
+  if (( !animated )); then printf '  [%d/%d] %s\n' "$((step+1))" "$total" "$label"; fi
+  "$@" >"$release/build.log" 2>&1 &
+  pid=$!
+  if (( animated )); then
+    while kill -0 "$pid" 2>/dev/null; do frame "$tick" "$label"; tick=$((tick+1)); sleep .085; done
+    printf '\r\033[K'
+  fi
+  if ! wait "$pid"; then
+    tail -30 "$release/build.log" >&2
+    fail "$label"
+  fi
+  step=$((step+1))
+  if (( animated )); then printf '  %s✓%s  %s\n' "$mint" "$reset" "$label"; fi
+}
+
+dependencies() {
+  local packages=(gcc pkgconf mpv ffmpeg xdg-user-dirs desktop-file-utils gtk3 nss alsa-lib libxss mesa libcups)
+  packages+=('nodejs>=22.12' npm)
+  if [[ $mode != --local ]]; then packages+=(curl tar gzip); fi
+  local missing status=0
+  missing=$(pacman -T "${packages[@]}") || status=$?
+  if (( status == 127 )) && [[ -n $missing ]]; then
+    local targets=()
+    while IFS= read -r package; do targets+=("${package%%>*}"); done <<< "$missing"
+    printf '  +  %s\n' "${targets[*]}"
+    sudo pacman -S --needed "${targets[@]}" </dev/tty
+  elif (( status != 0 )); then fail 'Could not check CachyOS packages.'; fi
+  node -e 'const [a,b]=process.versions.node.split(".").map(Number); if(a<22 || (a===22 && b<12)) process.exit(1)' || fail 'Use Node.js 22.12 or newer.'
+  pkg-config --exists mpv || fail 'Missing libmpv headers.'
+}
+
+fetch() {
+  curl -fLsS --retry 2 "https://codeload.github.com/RavenCore99/V-Ampere/tar.gz/$ref" |
+    tar -xz --strip-components=1 -C "$release/source"
+}
+copy_runtime() {
+  local dest=$release/source
+  mkdir -p "$dest"/{assets/brand,node_modules/electron}
+  cp -a dist electron package.json "$dest/"
+  cp assets/brand/logo.png "$dest/assets/brand/"
+  cp -a node_modules/{chokidar,readdirp,.v-ampere} "$dest/node_modules/"
+  cp -a node_modules/electron/dist "$dest/node_modules/electron/"
+}
+verify() {
+  test -x node_modules/electron/dist/electron
+  test -x node_modules/.v-ampere/player
+  test -s dist/index.html
+  test -s assets/brand/logo.png
+  ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron -e 'require("chokidar")'
+}
+install_app() {
+  case $mode in
+    --revision) [[ ${2:-} =~ ^[0-9a-f]{40}$ ]] || fail 'Expected a full V1 commit hash.'; ref=$2 ;;
+    --local) total=4 ;;
+    remote) ;;
+    *) fail 'Usage: bash install.sh [--local | --revision SHA]' ;;
+  esac
+  (( EUID != 0 )) || fail 'Run as your desktop user, without sudo.'
+  command -v pacman >/dev/null || fail 'CachyOS with pacman is required.'
+  trap cleanup EXIT
+  trap 'exit 130' INT TERM HUP
+  if [[ -t 1 && ${TERM:-dumb} != dumb && -z ${NO_COLOR:-} && ${V_AMPERE_MOTION:-1} != 0 ]] && (( $(tput cols 2>/dev/null || echo 0) >= 65 )); then
+    animated=1
+    mint=$'\033[38;5;80m' violet=$'\033[38;5;141m' reset=$'\033[0m'
+  fi
+  printf '\n  %s▂▅▇▃%s▆▂  V-AMPERE%s   /   CachyOS\n\n' "$mint" "$violet" "$reset"
+  dependencies
+  mkdir -p "$base/releases" "$bin" "$apps"
+  release=$(mktemp -d "$base/releases/release.XXXXXXXX")
+  mkdir "$release/source"
+  if (( animated )); then printf '\033[?25l'; fi
+  case $mode in
+    --local)
+      cd "$(dirname "${BASH_SOURCE[0]}")"
+      stage 'Build player' npm run build
+      stage 'Copy runtime' copy_runtime
+      cd "$release/source" ;;
+    *)
+      stage 'Download V1' fetch
+      cd "$release/source"
+      stage 'Install modules' npm ci --include=dev --no-audit --no-fund
+      stage 'Prepare Electron' node node_modules/electron/install.js
+      stage 'Build player' npm run build ;;
+  esac
+  stage 'Verify runtime' verify
+  register
+  if (( animated )); then
+    frame 23 'V-Ampere  ·  Ready'
+    printf '\033[?25h\n'
+    animated=0
+  else
+    printf '  ▶  100%%  V-Ampere  ·  Ready\n'
+  fi
+  printf '  Open from Applications or %s/v-ampere\n\n' "$bin"
+}
+
+register() {
 cat > "$bin/v-ampere" <<LAUNCHER
 #!/usr/bin/env bash
 source_dir=$(printf '%q' "$base/current")
@@ -70,9 +151,16 @@ Exec="$desktop_exec/v-ampere" %F
 Icon=$icon/current/assets/brand/logo.png
 Terminal=false
 StartupWMClass=v-ampere
-MimeType=audio/flac;audio/mpeg;audio/ogg;audio/x-wav;video/mp4;video/webm;video/x-matroska;
+MimeType=audio/flac;audio/mpeg;audio/ogg;audio/x-wav;video/mp4;video/webm;video/x-matroska;image/png;image/jpeg;image/webp;image/avif;image/gif;image/bmp;
 Categories=AudioVideo;Player;
 DESKTOP
 command -v update-desktop-database >/dev/null && update-desktop-database "$apps" || true
-echo "Installed V-Ampere. Launch from your application menu or $bin/v-ampere"
-echo "Previous releases remain in $base/releases for rollback."
+# The symlink replacement is atomic on the same filesystem.
+ln -s "$release/source" "$base/current.new.$$"
+mv -Tf "$base/current.new.$$" "$base/current"
+complete=1
+}
+
+# Run only after Bash has parsed the entire installer.
+install_app "$@"
+exit 0
