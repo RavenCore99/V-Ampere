@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V-Ampere · Desktop studies</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c1016;color:#edf5f4;font:14px system-ui;display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
+header,footer,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between;padding:12px 3vw;background:#151c24}
+strong{letter-spacing:-.03em;font-size:18px}
+span,a{color:#54daca}
+a,small{font-size:13px}
+button{font:inherit;color:#b8c4cd;border:1px solid transparent;background:none;padding:8px 12px;border-radius:6px;cursor:pointer}
+button[aria-pressed=true],button:hover{background:#213537;border-color:#375856;color:#54daca}
+main{display:grid;min-height:0;padding:14px}
+main a{min-height:0}
+img{display:block;width:100%;height:100%;object-fit:contain}
+small{color:#a3b4c4}
+</style>
+<header><strong><span>∨</span> V-Ampere</strong><nav aria-label="Screens"></nav><a href="../../docs/vlc/README.md">VLC reference</a></header>
+<main><a id="full" title="Open full resolution"><img alt=""></a></main>
+<footer><small id="source"></small><small>← → Browse · Click image for full size</small></footer>
+<script>
+const views = [["theater","Theater","Stitch"],["library","Library","Stitch"],["inspector","Media Information","Stitch"],["effects","Equalizer","Local study"],["studio","Mastering","Stitch"],["convert","Convert","Local study"],["jobs","Export queue","Stitch"]];
+const nav=document.querySelector('nav'), img=document.querySelector('img');
+let current=0;
+function show(i){
+ current=(i+views.length)%views.length;
+ const [slug,title,credit]=views[current];
+ img.alt='V-Ampere — '+title;
+ img.src=document.querySelector('#full').href=slug+'.png';
+ document.querySelector('#source').textContent=credit+' · '+title;
+ [...nav.children].forEach((button,index)=>button.setAttribute('aria-pressed',index===current));
+}
+views.forEach(([,title],i)=>{
+ const b=document.createElement('button');
+ b.textContent=title;
+ b.onclick=()=>show(i);
+ nav.append(b);
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='ArrowRight')show(current+1);
+ if(e.key==='ArrowLeft')show(current-1);
+});
+show(0);
+</script>
+</html>

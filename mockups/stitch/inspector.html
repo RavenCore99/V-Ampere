@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>V-Ampere / Media Information</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-primary": "#006a61",
+            "on-error": "#690005",
+            "surface-container-lowest": "#0a0e14",
+            "error-container": "#93000a",
+            "on-tertiary-fixed-variant": "#683d00",
+            "tertiary-fixed-dim": "#ffb86a",
+            "surface": "#10141a",
+            "surface-variant": "#31353c",
+            "secondary": "#a1d0c8",
+            "on-primary": "#003732",
+            "outline": "#869490",
+            "tertiary-container": "#ffb767",
+            "on-tertiary-container": "#774700",
+            "on-secondary": "#033732",
+            "on-tertiary": "#492900",
+            "secondary-container": "#204e48",
+            "on-surface-variant": "#bbcac6",
+            "on-secondary-fixed": "#00201c",
+            "surface-dim": "#10141a",
+            "surface-container-high": "#262a31",
+            "on-error-container": "#ffdad6",
+            "secondary-fixed-dim": "#a1d0c8",
+            "on-surface": "#dfe2eb",
+            "primary": "#74f7e6",
+            "inverse-surface": "#dfe2eb",
+            "surface-container-low": "#181c22",
+            "surface-container": "#1c2026",
+            "on-tertiary-fixed": "#2c1700",
+            "tertiary-fixed": "#ffdcbc",
+            "on-primary-fixed": "#00201c",
+            "on-secondary-container": "#90beb6",
+            "surface-bright": "#353940",
+            "on-primary-fixed-variant": "#005049",
+            "surface-container-highest": "#31353c",
+            "inverse-on-surface": "#2d3137",
+            "error": "#ffb4ab",
+            "primary-fixed": "#75f7e7",
+            "secondary-fixed": "#bcece4",
+            "primary-fixed-dim": "#55dbcb",
+            "background": "#10141a",
+            "surface-tint": "#55dbcb",
+            "primary-container": "#54daca",
+            "outline-variant": "#3c4947",
+            "tertiary": "#ffdbb9",
+            "on-primary-container": "#005d54",
+            "on-background": "#dfe2eb",
+            "on-secondary-fixed-variant": "#204e48"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xl": "1.5rem",
+            "space-xs": "0.25rem",
+            "gutter": "0.75rem",
+            "space-lg": "1rem",
+            "space-sm": "0.5rem",
+            "space-md": "0.75rem",
+            "margin": "1rem"
+          },
+          "fontFamily": {
+            "mono-md": ["JetBrains Mono"],
+            "body-md": ["Geist"],
+            "label-sm": ["Geist"],
+            "headline-md": ["Geist"],
+            "headline-sm": ["Geist"],
+            "mono-sm": ["JetBrains Mono"],
+            "label-md": ["Geist"],
+            "body-sm": ["Geist"],
+            "headline-lg": ["Geist"]
+          },
+          "fontSize": {
+            "mono-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "label-sm": ["10px", { "lineHeight": "12px", "letterSpacing": "0.04em", "fontWeight": "500" }],
+            "headline-md": ["16px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-sm": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "mono-sm": ["11px", { "lineHeight": "14px", "fontWeight": "400" }],
+            "label-md": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-lg": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 16px;
+      line-height: 1;
+      user-select: none;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom thin scrollbar for native desktop feel */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #10141a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #262a31;
+      border-radius: 2px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3c4947;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body-md text-body-md h-screen w-screen overflow-hidden flex flex-col select-none">
+<!-- TopNavBar: Slim Frameless Titlebar (32px) -->
+<header class="bg-surface-container-lowest dark:bg-surface-container-lowest border-b border-outline-variant dark:border-outline-variant flex justify-between items-center w-full px-space-md h-8 shrink-0">
+<div class="flex items-center gap-space-sm">
+<div class="w-4 h-4 rounded-DEFAULT bg-primary-container/15 border border-primary-container/40 flex items-center justify-center">
+<span class="font-mono-sm text-mono-sm text-primary font-semibold">V</span>
+</div>
+<span class="text-headline-sm font-headline-sm text-on-surface dark:text-on-surface tracking-tight font-bold">V-Ampere</span>
+<span class="text-on-surface-variant text-label-md font-label-md">/</span>
+<span class="text-label-md font-label-md text-on-surface-variant">Media Information</span>
+</div>
+<!-- Trailing Window & Utility Actions -->
+<div class="flex items-center gap-space-xs">
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Equalizer" type="button">
+<span class="material-symbols-outlined">equalizer</span>
+</button>
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Convert" type="button">
+<span class="material-symbols-outlined">swap_horiz</span>
+</button>
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Theme" type="button">
+<span class="material-symbols-outlined">dark_mode</span>
+</button>
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Always on Top" type="button">
+<span class="material-symbols-outlined">push_pin</span>
+</button>
+<div class="w-px h-3.5 bg-outline-variant mx-space-xs"></div>
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Minimize" type="button">
+<span class="material-symbols-outlined">minimize</span>
+</button>
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Maximize" type="button">
+<span class="material-symbols-outlined">crop_square</span>
+</button>
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-error-container hover:text-on-error-container active:scale-95 transition-all duration-150" title="Close" type="button">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+</header>
+<!-- Main Desktop Shell: SideNavBar + Workspace -->
+<div class="flex flex-1 min-h-0 pb-16">
+<!-- SideNavBar -->
+<aside class="bg-surface-container-low dark:bg-surface-container-low border-r border-outline-variant dark:border-outline-variant flex flex-col justify-between h-full py-space-md px-space-sm w-48 shrink-0">
+<div class="flex flex-col gap-space-lg">
+<!-- Brand Header -->
+<div class="flex items-center gap-space-sm px-space-sm pt-space-xs">
+<div class="w-7 h-7 rounded-lg bg-surface-container-high border border-outline-variant flex items-center justify-center shrink-0">
+<span class="font-mono-md text-mono-md text-primary font-semibold">V</span>
+</div>
+<div class="min-w-0">
+<div class="text-headline-sm font-headline-sm text-on-surface dark:text-on-surface leading-tight truncate">V-Ampere</div>
+<div class="text-label-sm font-label-sm text-on-surface-variant truncate">Audio &amp; Video</div>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav class="flex flex-col gap-space-xs">
+<a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">library_music</span>
+<span>Library</span>
+</a>
+<a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg text-body-md font-body-md text-primary dark:text-primary font-semibold bg-surface-container border border-outline-variant/60 hover:bg-surface-container dark:hover:bg-surface-container active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">movie</span>
+<span>Theater</span>
+</a>
+<a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">equalizer</span>
+<span>Effects</span>
+</a>
+<a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">swap_horiz</span>
+<span>Convert</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Engine Status -->
+<div class="px-space-sm pt-space-sm border-t border-outline-variant/60 flex items-center justify-between">
+<span class="text-label-sm font-label-sm text-on-surface-variant">FFMPEG 7.0</span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+</div>
+</aside>
+<!-- Main Workspace: Media Information & Codec Inspector -->
+<main class="flex-1 bg-surface overflow-y-auto p-space-lg">
+<div class="max-w-6xl mx-auto flex flex-col gap-space-lg">
+<!-- Header Row -->
+<div class="flex flex-wrap items-center justify-between gap-gutter pb-space-md border-b border-outline-variant">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-9 h-9 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary">movie</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-space-sm flex-wrap">
+<h1 class="text-headline-lg font-headline-lg text-on-surface truncate">Night Express.mkv</h1>
+<span class="px-space-sm py-0.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant font-mono-sm text-mono-sm text-primary tabular-nums">
+                  14.8 GB • 01:42:18
+                </span>
+<span class="px-space-sm py-0.5 rounded-DEFAULT bg-primary-container/15 border border-primary-container/40 font-mono-sm text-mono-sm text-primary">
+                  MATROSKA
+                </span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant font-mono-sm truncate mt-0.5">
+                /mnt/media/cinema/Night Express (2024)/Night Express.mkv
+              </p>
+</div>
+</div>
+<button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container-low border border-outline-variant text-label-md font-label-md text-on-surface hover:bg-surface-container-high hover:border-primary-container/60 active:scale-[0.98] transition-all duration-150" id="copyDetailsBtn" type="button">
+<span class="material-symbols-outlined text-primary">content_copy</span>
+<span id="copyBtnText">Copy Details</span>
+</button>
+</div>
+<!-- Tab Bar -->
+<div class="flex items-center gap-space-xs border-b border-outline-variant">
+<button class="px-space-md py-space-sm text-label-md font-label-md text-on-surface-variant hover:text-on-surface border-b-2 border-transparent transition-colors" type="button">
+            Metadata
+          </button>
+<button class="px-space-md py-space-sm text-label-md font-label-md text-primary font-semibold border-b-2 border-primary-container" type="button">
+            Codec
+          </button>
+<button class="px-space-md py-space-sm text-label-md font-label-md text-on-surface-variant hover:text-on-surface border-b-2 border-transparent transition-colors" type="button">
+            Statistics
+          </button>
+</div>
+<!-- Inspector Grid: Left Preview Card + Right Structured Codec Streams -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
+<!-- Left Column: Cinematic Preview Card -->
+<div class="lg:col-span-4 bg-surface-container-low border border-outline-variant rounded-lg overflow-hidden flex flex-col">
+<div class="relative aspect-video w-full bg-surface-container-lowest border-b border-outline-variant overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="A cinematic wide still of a sleek, rain-soaked midnight express train speeding through a dark, misty urban railway station. Deep obsidian shadows and wet asphalt platforms reflect cool cyan and mint teal neon signals, matching a minimalist dark-mode studio aesthetic. Dramatic moody lighting, subtle atmospheric fog, high-contrast film grain, and crisp architectural lines." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDBXfLNZZvXAAD11kIyqnbYoDZLrbybv2GYqp63yuR5yRr9LPZnY2AuO2-srqx9rzcRnkQqDAqLer0MgJfJ_faECho979Vp6XuYT5rkd7suRse7bUV7B_BaFYJLsVjlMmQ6yDzKbJfX9gZBtyHMfUr_w6cqHDOBX8Wy354Gq38z8m2GCODk8Jm4UxmkPfXcVOFpqu3cDyH0bh2FP_MrFD-YJBt2IbDSjH9rdp9Lvxf1C0L2gCN0xgOL-zcQTViHwa0"/>
+<div class="absolute top-2 left-2 px-1.5 py-0.5 rounded-DEFAULT bg-surface-container-lowest/85 backdrop-blur-md border border-outline-variant font-mono-sm text-mono-sm text-primary">
+                4K HDR10
+              </div>
+<div class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-DEFAULT bg-surface-container-lowest/85 backdrop-blur-md border border-outline-variant font-mono-sm text-mono-sm text-on-surface tabular-nums">
+                00:04:12 / 01:42:18
+              </div>
+</div>
+<div class="p-space-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="text-label-md font-label-md text-on-surface-variant">Container Format</span>
+<span class="font-mono-sm text-mono-sm text-on-surface">Matroska (EBML v4)</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-label-md font-label-md text-on-surface-variant">Overall Bitrate</span>
+<span class="font-mono-sm text-mono-sm text-primary tabular-nums">28.4 Mbps</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-label-md font-label-md text-on-surface-variant">Muxing Application</span>
+<span class="font-mono-sm text-mono-sm text-on-surface">libebml v1.4.5</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-label-md font-label-md text-on-surface-variant">Streams Detected</span>
+<span class="font-mono-sm text-mono-sm text-on-surface">3 (1 Video, 1 Audio, 1 Sub)</span>
+</div>
+</div>
+</div>
+<!-- Right Column: Structured Codec Streams -->
+<div class="lg:col-span-8 flex flex-col gap-gutter">
+<!-- Stream 0 — Video -->
+<section class="bg-surface-container-low border border-outline-variant rounded-lg overflow-hidden">
+<div class="px-space-md py-space-sm bg-surface-container border-b border-outline-variant flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="w-1.5 h-4 rounded-DEFAULT bg-primary-container"></span>
+<span class="material-symbols-outlined text-primary">videocam</span>
+<h2 class="text-headline-sm font-headline-sm text-on-surface">Stream 0 — Video</h2>
+</div>
+<span class="px-1.5 py-0.5 rounded-DEFAULT bg-primary-container/15 border border-primary-container/40 font-mono-sm text-mono-sm text-primary">
+                  MAIN10@L5.1
+                </span>
+</div>
+<div class="p-space-md grid grid-cols-1 sm:grid-cols-2 gap-x-space-xl gap-y-space-sm">
+<div class="flex items-center justify-between py-1 border-b border-outline-variant/40">
+<span class="text-label-md font-label-md text-on-surface-variant">Codec</span>
+<span class="font-mono-sm text-mono-sm text-on-surface font-medium">HEVC / H.265 (10-bit HDR10)</span>
+</div>
+<div class="flex items-center justify-between py-1 border-b border-outline-variant/40">
+<span class="text-label-md font-label-md text-on-surface-variant">Resolution</span>
+<span class="font-mono-sm text-mono-sm text-on-surface tabular-nums">3840 × 2160</span>
+</div>
+<div class="flex items-center justify-between py-1 border-b border-outline-variant/40">
+<span class="text-label-md font-label-md text-on-surface-variant">Frame Rate</span>
+<span class="font-mono-sm text-mono-sm text-on-surface tabular-nums">24.000 fps</span>
+</div>
+<div class="flex items-center justify-between py-1 border-b border-outline-variant/40">
+<span class="text-label-md font-label-md text-on-surface-variant">Color Space</span>
+<span class="font-mono-sm text-mono-sm text-on-surface">BT.2020 / PQ</span>
+</div>
+<div class="flex items-center justify-between py-1">
+<span class="text-label-md font-label-md text-on-surface-variant">Bitrate</span>
+<span class="font-mono-sm text-mono-sm text-primary tabular-nums">24.8 Mbps</span>
+</div>
+<div class="flex items-center justify-between py-1">
+<span class="text-label-md font-label-md text-on-surface-variant">Chroma Subsampling</span>
+<span class="font-mono-sm text-mono-sm text-on-surface">4:2:0 (10-bit)</span>
+</div>
+</div>
+</section>
+<!-- Stream 1 — Audio -->
+<section class="bg-surface-container-low border border-outline-variant rounded-lg overflow-hidden">
+<div class="px-space-md py-space-sm bg-surface-container border-b border-outline-variant flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="w-1.5 h-4 rounded-DEFAULT bg-primary-container"></span>
+<span class="material-symbols-outlined text-primary">graphic_eq</span>
+<h2 class="text-headline-sm font-headline-sm text-on-surface">Stream 1 — Audio</h2>
+</div>
+<span class="px-1.5 py-0.5 rounded-DEFAULT bg-surface-container-high border border-outline-variant font-mono-sm text-mono-sm text-on-surface-variant">
+                  LOSSLESS
+                </span>
+</div>
+<div class="p-space-md grid grid-cols-1 sm:grid-cols-2 gap-x-space-xl gap-y-space-sm">
+<div class="flex items-center justify-between py-1 border-b border-outline-variant/40">
+<span class="text-label-md font-label-md text-on-surface-variant">Codec</span>
+<span class="font-mono-sm text-mono-sm text-on-surface font-medium">DTS-HD Master Audio 5.1</span>
+</div>
+<div class="flex items-center justify-between py-1 border-b border-outline-variant/40">
+<span class="text-label-md font-label-md text-on-surface-variant">Sample Rate</span>
+<span class="font-mono-sm text-mono-sm text-on-surface tabular-nums">48,000 Hz</span>
+</div>
+<div class="flex items-center justify-between py-1 border-b border-outline-variant/40">
+<span class="text-label-md font-label-md text-on-surface-variant">Channels</span>
+<span class="font-mono-sm text-mono-sm text-on-surface">6 (5.1 Surround)</span>
+</div>
+<div class="flex items-center justify-between py-1 border-b border-outline-variant/40">
+<span class="text-label-md font-label-md text-on-surface-variant">Bit Depth</span>
+<span class="font-mono-sm text-mono-sm text-primary tabular-nums">24-bit</span>
+</div>
+<div class="flex items-center justify-between py-1">
+<span class="text-label-md font-label-md text-on-surface-variant">Language</span>
+<span class="font-mono-sm text-mono-sm text-on-surface">English</span>
+</div>
+<div class="flex items-center justify-between py-1">
+<span class="text-label-md font-label-md text-on-surface-variant">Bitrate</span>
+<span class="font-mono-sm text-mono-sm text-on-surface tabular-nums">3.6 Mbps (VBR)</span>
+</div>
+</div>
+</section>
+<!-- Stream 2 — Subtitles -->
+<section class="bg-surface-container-low border border-outline-variant rounded-lg overflow-hidden">
+<div class="px-space-md py-space-sm bg-surface-container border-b border-outline-variant flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="w-1.5 h-4 rounded-DEFAULT bg-primary-container"></span>
+<span class="material-symbols-outlined text-primary">subtitles</span>
+<h2 class="text-headline-sm font-headline-sm text-on-surface">Stream 2 — Subtitles</h2>
+</div>
+<span class="px-1.5 py-0.5 rounded-DEFAULT bg-primary-container/15 border border-primary-container/40 font-mono-sm text-mono-sm text-primary">
+                  DEFAULT
+                </span>
+</div>
+<div class="p-space-md grid grid-cols-1 sm:grid-cols-3 gap-x-space-xl gap-y-space-sm">
+<div class="flex items-center justify-between sm:flex-col sm:items-start gap-0.5 py-1">
+<span class="text-label-md font-label-md text-on-surface-variant">Codec</span>
+<span class="font-mono-sm text-mono-sm text-on-surface font-medium">SubRip (SRT) / PGS</span>
+</div>
+<div class="flex items-center justify-between sm:flex-col sm:items-start gap-0.5 py-1">
+<span class="text-label-md font-label-md text-on-surface-variant">Language</span>
+<span class="font-mono-sm text-mono-sm text-on-surface">English (Default)</span>
+</div>
+<div class="flex items-center justify-between sm:flex-col sm:items-start gap-0.5 py-1">
+<span class="text-label-md font-label-md text-on-surface-variant">Encoding</span>
+<span class="font-mono-sm text-mono-sm text-primary">UTF-8</span>
+</div>
+</div>
+</section>
+</div>
+</div>
+</div>
+</main>
+</div>
+<!-- BottomNavBar: Transport Bar -->
+<footer class="bg-surface-container-low/90 dark:bg-surface-container-low/90 backdrop-blur-md border-t border-outline-variant dark:border-outline-variant fixed bottom-0 left-0 w-full z-50 flex items-center justify-between px-space-lg py-space-sm gap-gutter h-16">
+<!-- Left: Track / Media Info -->
+<div class="flex items-center gap-space-md w-56 shrink-0 min-w-0">
+<img class="w-10 h-10 rounded-lg object-cover border border-outline-variant shrink-0" data-alt="Compact square thumbnail of a rain-soaked midnight express train illuminated by cool mint teal station lights in a dark obsidian night setting, matching a sleek minimalist audio player aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC40J9GhqKOrrx9T6QQfZhUgpPbUspyGuim1NTVTzOGxhbGYYV0sSXOK9dzk5PkLMr_AH9sfQ6GEUrJGZF-aZXXbqcqsy3qbCN_gHqgYdyapxt-slFAiGCsnnAZXQQiLOC2HMmrkHisfjh3FijXAz068pvf4OTwEwMCoYYBOsDS6c_m9P3LsNEmJ85yG2SUW3pE0AFkXtXPJd11H8UjcXzNywFQArk8CaFINIym0_UJ1OKyS86u7MoIA7wLqshqQS8"/>
+<div class="min-w-0">
+<div class="text-body-md font-body-md text-on-surface font-semibold truncate">Night Express</div>
+<div class="text-mono-sm font-mono-sm text-primary tabular-nums">04:12</div>
+</div>
+</div>
+<!-- Center: Transport Controls + Glass Waveform Scrubber -->
+<div class="flex-1 flex flex-col items-center gap-1 max-w-2xl">
+<div class="flex items-center gap-space-sm">
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" title="Previous" type="button">
+<span class="material-symbols-outlined">skip_previous</span>
+</button>
+<button class="p-1.5 rounded-lg bg-primary-container/15 border border-primary-container/40 text-primary dark:text-primary hover:bg-primary-container/25 active:scale-[0.98] transition-all duration-150" title="Pause" type="button">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">pause</span>
+</button>
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" title="Stop" type="button">
+<span class="material-symbols-outlined">stop</span>
+</button>
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" title="Next" type="button">
+<span class="material-symbols-outlined">skip_next</span>
+</button>
+<div class="w-px h-3.5 bg-outline-variant mx-space-xs"></div>
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" title="Shuffle" type="button">
+<span class="material-symbols-outlined">shuffle</span>
+</button>
+<button class="p-1 rounded-DEFAULT text-primary dark:text-primary hover:bg-surface-container-high dark:hover:bg-surface-container-high active:scale-[0.98] transition-all duration-150" title="Repeat" type="button">
+<span class="material-symbols-outlined">repeat</span>
+</button>
+</div>
+<!-- Glass Waveform Scrubber -->
+<div class="w-full flex items-center gap-space-sm">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">04:12</span>
+<div class="flex-1 h-4 bg-surface-container-lowest/70 border border-outline-variant/60 rounded-DEFAULT px-1 flex items-center gap-0.5 cursor-pointer overflow-hidden" id="waveformScrubber">
+<!-- Waveform bars generated cleanly -->
+<div class="flex-1 h-1.5 bg-primary-container rounded-DEFAULT"></div>
+<div class="flex-1 h-2.5 bg-primary-container rounded-DEFAULT"></div>
+<div class="flex-1 h-2 bg-primary-container rounded-DEFAULT"></div>
+<div class="flex-1 h-3 bg-primary-container rounded-DEFAULT"></div>
+<div class="flex-1 h-1.5 bg-primary-container rounded-DEFAULT"></div>
+<div class="flex-1 h-2.5 bg-primary-container rounded-DEFAULT"></div>
+<div class="flex-1 h-3 bg-primary-container rounded-DEFAULT"></div>
+<div class="flex-1 h-2 bg-primary-container rounded-DEFAULT"></div>
+<div class="flex-1 h-1 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-2 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-2.5 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-1.5 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-3 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-2 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-1.5 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-2.5 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-2 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-1 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-2 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-2.5 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-1.5 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-2 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-1 bg-outline-variant/50 rounded-DEFAULT"></div>
+<div class="flex-1 h-2 bg-outline-variant/50 rounded-DEFAULT"></div>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">1:42:18</span>
+</div>
+</div>
+<!-- Right: Volume & Queue -->
+<div class="flex items-center justify-end gap-space-sm w-48 shrink-0">
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" title="Volume" type="button">
+<span class="material-symbols-outlined">volume_up</span>
+</button>
+<div class="w-20 h-1.5 bg-surface-container-lowest border border-outline-variant rounded-DEFAULT overflow-hidden">
+<div class="w-3/4 h-full bg-primary-container"></div>
+</div>
+<button class="p-1 rounded-DEFAULT text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" title="Queue" type="button">
+<span class="material-symbols-outlined">queue_music</span>
+</button>
+</div>
+</footer>
+<script>
+    const copyBtn = document.getElementById('copyDetailsBtn');
+    const copyBtnText = document.getElementById('copyBtnText');
+    if (copyBtn && copyBtnText) {
+      copyBtn.addEventListener('click', () => {
+        const summary = [
+          'File: Night Express.mkv (14.8 GB | 01:42:18)',
+          'Stream 0 — Video: HEVC / H.265 (10-bit HDR10), 3840 x 2160, 24.000 fps, BT.2020 / PQ, 24.8 Mbps',
+          'Stream 1 — Audio: DTS-HD Master Audio 5.1, 48,000 Hz, 6 (5.1 Surround), 24-bit, English',
+          'Stream 2 — Subtitles: SubRip (SRT) / PGS, English (Default), UTF-8'
+        ].join('\n');
+        navigator.clipboard?.writeText(summary).catch(() => {});
+        copyBtnText.textContent = 'Copied';
+        setTimeout(() => {
+          copyBtnText.textContent = 'Copy Details';
+        }, 1600);
+      });
+    }
+  </script>
+</body></html>

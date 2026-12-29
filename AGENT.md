@@ -1,0 +1,126 @@
+# Project Master Blueprint: Next-Gen CachyOS Multimedia Player | Pilar Name: V-Ampere
+
+## 1. Project Overview & Core Philosophy
+A high-performance, native-feeling desktop multimedia suite engineered specifically for **CachyOS (Arch Linux)**. This application fuses the uncompromising codec versatility and transcoding power of **VLC** with the radical, skinnable customization ethos of **Winamp**, wrapped in an ultra-modern, hardware-accelerated UI featuring Apple Music-inspired dynamic color extraction and YouTube-style ambient lighting.
+
+* **Target OS:** CachyOS (Arch Linux) — optimized for Wayland/X11, PipeWire/PulseAudio, and VA-API/NVDEC hardware acceleration.
+* **Core Inspiration:** VLC (Engine & Tools) + Winamp (Theme Engine) + Apple Music (Audio UI) + YouTube Ambient Mode (Video Dynamic Lighting). URL from Extension for Dynamic Lightning: https://chromewebstore.google.com/detail/ambient-light-for-youtube/paponcgjfojgemddooebbgniglhkajkj?hl=es-419
+* **Design System Reference Path:** `[/mnt/games/Projects/Repos/V-Ampere/assets/referencias_visuales/estetica.md]`
+* **Visual Assets Reference Directory:** `./assets/
+* **Dynamic Lightning Engine** should be applyed into all app visualization when multimedia is running. The fonts do addapt on all types of colors depending of Dynamic Lightning Engine.
+
+---
+
+## 2. Recommended Tech Stack & Architecture
+To achieve 60–120 FPS fluid animations, liquid glass shaders, and universal codec playback without memory bloat, the application will utilize a decoupled **Electron + Native Media Backend** architecture:
+
+* **Application Shell:** Electron (configured with frameless window, custom titlebar, and Wayland/X11 transparency flags `--enable-transparent-visuals`).
+* **Frontend & State:** React 19 + TypeScript + Vite + Zustand (for zero-overhead reactive state).
+* **Styling & Liquid Glass Engine:** Tailwind CSS + Custom CSS Variables + WebGL/Canvas2D shaders for real-time backdrop blur and dynamic color bleeding.
+* **Animation Engine:** Framer Motion (layout transitions, micro-interactions, multi-frame responsive morphing) + Web Audio API (`AnalyserNode` for 60fps audio-reactive visualizers).
+  - FPS animations for **Dynamic Lightning Engine** must be adaptative depending of video FPS. 
+* **Core Media & Transcoding Engine (CRITICAL):** 
+  * **Playback:** `libmpv` (via Node FFI / native C++ addon or headless IPC socket) or embedded `FFmpeg` + WebCodecs/Custom Canvas renderer. *Note: `libmpv` is strongly recommended over standard HTML5 `<video>` to guarantee native Arch/CachyOS hardware decoding (`hwdec=auto-safe`) and support for MKV, FLAC, DSD, HEVC, AV1, and multi-track subtitles.*
+  * **Transcoding & Export:** Native system `ffmpeg` binary wrapper for VLC-style format conversion, compression, and audio extraction.
+
+---
+
+## 3. Agent Operational Rules, MCPs & Sub-Agent Delegation
+The autonomous coding agent executing this plan must adhere to the following workflow constraints:
+
+**Subagente 1 (UI, Temas y Paneles VLC) ****`gpt-6.2-sol`** 
+**Subagente 2 (Visión, Brave y Mockups) ****`gpt-6.1-terra`**
+* **Version Control & Authorization:** 
+  * Managed via Git & GitHub on a single active branch: **`V1`**.
+  * **Explicit Authorization:** Project owner (**Raven**) has granted full permission to stage, commit, and push directly to branch `V1` upon completing milestones.
+* **Sub-Agent Limit:** Deploy a **maximum of 2 concurrent sub-agents** (e.g., *Sub-Agent 1: Core Media/IPC & File Scanner*, *Sub-Agent 2: UI/Shaders & Theme Engine*).
+* **Mandatory MCP & Skill Integrations:**
+  1. **REA MCP:** Inspect local system binaries, analyze how VLC is configured/behaving on the host CachyOS machine, and verify system paths (`~/Music`, `~/Videos` or localized equivalents like `~/Música`, `~/Vídeos`).
+  2. **Environment Inspection (Brave Browser):** Launch or attach to Brave Browser on the host PC, navigate to YouTube, play a high-contrast video, and observe the active **Dynamic Lighting browser extension** for several seconds to capture its exact color-sampling radius, transition easing, and bleed intensity.
+  3. **Stitch MCP:** Generate and iterate on UI mockups before writing production frontend code.
+  4. **ImageGen Skill:** Generate high-resolution, cohesive visual assets, custom app logos, theme backgrounds, and character renders.
+  5. **Development Skills:** Utilize specialized frontend/architecture skills for clean, modular TypeScript and C++/Rust native bindings.
+  6. **MANDATORY:** you should use:
+  - **Design System Reference Path:** `[/mnt/games/Projects/Repos/V-Ampere/assets/referencias_visuales/estetica.md]`
+* **Visual Assets Reference Directory:** `./assets/`
+  this is the core of desing of my own personality.
+
+---
+
+## 4. Core Functional Modules
+
+### 4.1. Custom Frameless Window & Multi-Frame Adaptive UI
+* **Custom Titlebar:** 100% custom chrome. Top-right window controls (Minimize, Maximize/Restore, Close) paired with quick-access tool shortcuts (Equalizer, Converter, Theme Switcher, Always-on-Top) referencing icons in `./assets/`.
+* **Multi-Frame Adaptive Layout:** Fluid responsive architecture that dynamically morphs from a full-screen theater/library view down to a compact **Winamp-style Mini-Player / Micro-Bar** when resized to minimal dimensions, keeping playback controls and dynamic lighting intact.
+* **Splash Intro & Branding:** Custom vector/raster logo generated via `ImageGen`, integrated into `.desktop` Arch entry, taskbar icon, and a non-blocking, hardware-accelerated animated boot sequence.
+
+### 4.2. Liquid Glass & Dynamic Lighting Engine
+* **Adjustable Liquid Glass Slider:** Global UI translucency controller (`0%` = solid matte surface -> `100%` = pure refractive frosted glass with dynamic backdrop blur).
+* **Audio Dynamic Lighting (Apple Music Mobile Style):** Extracts dominant and accent color palettes from embedded album art in real time. Renders a full-screen, multi-layered mesh gradient background that pulses and shifts rhythmically using FFT frequency data from the audio stream.
+* **Video Dynamic Lighting (YouTube Ambient Extension Style):** Real-time edge-pixel sampling from the active video frame buffer, casting smooth, low-latency ambient color glow across the surrounding UI chrome outside the video viewport.
+
+### 4.3. Media Library, Scanning & Drag-and-Drop
+* **Native XDG Directory Watcher:** Automatically indexes standard user directories (`~/Music`, `~/Videos`, and localized variants) via `chokidar` with instant metadata parsing (`music-metadata` / `ffprobe`).
+* **Custom Paths & Drag-and-Drop:** Users can add/remove custom watch folders or drag-and-drop individual files/folders anywhere onto the window for instant playback or library ingestion.
+* **Dual-Domain Organization:**
+  * **Audio Hub:** Split into *Albums* (grid view with dominant-color hover effects) and *Loose Tracks / Singles* (fast virtualized list).
+  * **Video Hub:** Theater grid with auto-generated thumbnail previews, resolution/codec badges (e.g., `4K HDR`, `AV1`, `FLAC`), and resume-playback timestamps.
+
+### 4.4. Custom Native-Feel Player Controls & VLC Power Panels
+* **100% Custom Controls:** Bespoke Play, Pause, Stop, Loop (Off/One/All), Shuffle, Volume, and Queue drawer.
+* **Liquid Glass Scrubber:** Custom animated timeline slider with waveform/chapter preview and refractive glass thumb that adapts its tint to the active media.
+* **VLC-Inspired Utility Panels:**
+  * **Media Converter & Exporter:** GUI wrapper around `ffmpeg` supporting batch conversion (MP4, MKV, WebM, MP3, FLAC, Opus, WAV), bitrate control, resolution scaling, and hardware-accelerated encoding.
+  * **Audio/Video Effects:** 10-band Parametric Equalizer, Compressor, Spatializer, and Video Color/Crop adjustments.
+  * **Media Information & Codec Inspector:** Real-time bitrate, frame drops, audio sample rate, and stream details.
+
+### 4.5. Interaction Polish: Shimmer Loaders & UI Haptics
+* **AI-Style Shimmer Loaders:** Soft, organic skeleton loaders with smooth light-sweep animations during library indexing, waveform generation, and transcoding.
+* **Subtle UI Haptics:** Ultra-low-latency synthesized or sampled micro-audio cues (subtle clicks, soft whooshes, glass taps) triggered on hover, toggle, and slider snap, with a dedicated volume/mute toggle in settings.
+* **Video Ergonomics & Shortcuts:** Left double-click toggles fullscreen; full keyboard shortcut mapping matching VLC standards (`Space` Play/Pause, `F` Fullscreen, `M` Mute, `Arrow Keys` Seek/Volume, `Ctrl+R` Convert).
+
+---
+
+## 5. Theme Engine & Base Skin Pack (Winamp Legacy)
+A hot-swappable theme engine controlling color tokens, glass refraction, typography, button geometry, and background character/artwork overlays. **5 distinct launch themes** must be created using `ImageGen`:
+
+1. **CachyOS Cyber-Prism (Default):** Deep obsidian glass, electric teal/cyan accents, subtle geometric wave shaders.
+2. **Retro-Winamp 2099:** Industrial brushed metal, neon green/amber LED typography, tactile beveled controls.
+3. **Midnight Anime Lo-Fi:** Cozy nocturnal palette, custom `ImageGen` anime character illustration in the corner frame, warm violet/peach ambient lighting.
+4. **Solaris Minimalist:** Ultra-clean frosted alabaster glass, soft pastel gradients, typography-first Apple Music aesthetic.
+5. **Abyssal Synthwave:** Deep magenta/indigo dark mode, retro-grid horizon assets, high-reactivity audio pulse bars.
+
+---
+
+## 6. Phased Execution Roadmap (Branch: `V1`)
+
+> **Checklist Tracking Rule (MANDATORY):** Mark a task checkbox as completed (`- [x]`) **ONLY when the task is genuinely implemented, functional, and verified** in the codebase. Never check off items that are merely planned, partially stubbed, or still in progress.
+
+### Phase 1: Environment Discovery & Mockups
+- [x] Run REA MCP to audit host CachyOS media libraries, PipeWire, and VLC installation. [Local evidence](docs/vlc/README.md)
+- [x] Inspect YouTube dynamic lighting behavior in Brave Browser using my PC or using chatgpt extension on Brave open browser by User, so check the main Brave app and don't open a new tab of brave. [Measurements](docs/lighting/README.md)
+- [x] Generate visual assets/logo via `ImageGen` and create structural UI mockups via `Stitch MCP`. [Brand](assets/brand/) · [Mockups](mockups/stitch/README.md)
+- [ ] *Git Checkpoint:* Commit initial architecture, assets, and scaffold to `V1`.
+
+### Phase 2: Electron Shell, Window Chrome & Media Engine
+- [ ] Build custom frameless window, multi-frame responsive container, and Liquid Glass slider.
+- [ ] Integrate `libmpv` / `ffmpeg` backend for universal audio/video playback and XDG folder scanning.
+- [ ] *Git Checkpoint:* Commit working playback core and file scanner to `V1`.
+
+### Phase 3: Dynamic Lighting, Audio Visualizers & VLC Panels
+- [ ] Implement real-time album-art color extraction + Web Audio API sync.
+- [ ] Implement video edge-sampling ambient glow.
+- [ ] Build VLC-inspired Export/Transcode panel and 10-band Equalizer.
+- [ ] *Git Checkpoint:* Commit lighting engine and transcoding tools to `V1`.
+
+### Phase 4: Theme Pack, Haptics, Shimmer Loaders & Polish
+- [ ] Implement the 5 distinct themes with `ImageGen` assets.
+- [ ] Add AI shimmer loaders, UI haptic sound effects, boot intro animation, and full VLC keyboard shortcuts.
+- [ ] Performance profiling (RAM/CPU optimization on CachyOS) and final push to `V1`.
+
+### Phase 5: The Future *(Optional — depends on completion of all previous development phases)*
+- [ ] Make the app available for image visualization.
+- [ ] Implement adaptive background color depending on the displayed image.
+- [ ] Add image editing tools (crop/cut, export, drawing, blur, text, and more).
+
+  

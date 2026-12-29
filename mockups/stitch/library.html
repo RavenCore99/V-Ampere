@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>V-Ampere / Library • Night Relay</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary": "#033732",
+            "surface-container-lowest": "#0a0e14",
+            "primary": "#74f7e6",
+            "surface-dim": "#10141a",
+            "on-error-container": "#ffdad6",
+            "primary-container": "#54daca",
+            "inverse-surface": "#dfe2eb",
+            "on-primary-container": "#005d54",
+            "on-primary-fixed": "#00201c",
+            "secondary-fixed": "#bcece4",
+            "on-surface": "#dfe2eb",
+            "surface-container": "#1c2026",
+            "error-container": "#93000a",
+            "surface-tint": "#55dbcb",
+            "on-primary-fixed-variant": "#005049",
+            "outline-variant": "#3c4947",
+            "inverse-primary": "#006a61",
+            "inverse-on-surface": "#2d3137",
+            "surface-bright": "#353940",
+            "on-tertiary-container": "#774700",
+            "on-secondary-fixed": "#00201c",
+            "outline": "#869490",
+            "on-error": "#690005",
+            "primary-fixed": "#75f7e7",
+            "on-secondary-container": "#90beb6",
+            "surface-container-high": "#262a31",
+            "on-background": "#dfe2eb",
+            "on-tertiary-fixed-variant": "#683d00",
+            "secondary-fixed-dim": "#a1d0c8",
+            "surface-variant": "#31353c",
+            "error": "#ffb4ab",
+            "on-secondary-fixed-variant": "#204e48",
+            "primary-fixed-dim": "#55dbcb",
+            "background": "#10141a",
+            "secondary-container": "#204e48",
+            "tertiary-fixed-dim": "#ffb86a",
+            "surface-container-low": "#181c22",
+            "on-tertiary": "#492900",
+            "surface": "#10141a",
+            "on-primary": "#003732",
+            "on-tertiary-fixed": "#2c1700",
+            "tertiary-fixed": "#ffdcbc",
+            "tertiary-container": "#ffb767",
+            "on-surface-variant": "#bbcac6",
+            "secondary": "#a1d0c8",
+            "tertiary": "#ffdbb9",
+            "surface-container-highest": "#31353c"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter": "0.75rem",
+            "space-lg": "1rem",
+            "margin": "1rem",
+            "space-sm": "0.5rem",
+            "space-md": "0.75rem",
+            "space-xs": "0.25rem",
+            "space-xl": "1.5rem"
+          },
+          "fontFamily": {
+            "body-sm": [
+              "Geist"
+            ],
+            "mono-md": [
+              "JetBrains Mono"
+            ],
+            "headline-lg": [
+              "Geist"
+            ],
+            "headline-md": [
+              "Geist"
+            ],
+            "headline-sm": [
+              "Geist"
+            ],
+            "label-md": [
+              "Geist"
+            ],
+            "body-md": [
+              "Geist"
+            ],
+            "mono-sm": [
+              "JetBrains Mono"
+            ],
+            "label-sm": [
+              "Geist"
+            ]
+          },
+          "fontSize": {
+            "body-sm": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "400"
+              }
+            ],
+            "mono-md": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0.01em",
+                "fontWeight": "500"
+              }
+            ],
+            "headline-lg": [
+              "20px",
+              {
+                "lineHeight": "26px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-md": [
+              "16px",
+              {
+                "lineHeight": "22px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-sm": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "600"
+              }
+            ],
+            "label-md": [
+              "11px",
+              {
+                "lineHeight": "14px",
+                "letterSpacing": "0.02em",
+                "fontWeight": "500"
+              }
+            ],
+            "body-md": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "400"
+              }
+            ],
+            "mono-sm": [
+              "11px",
+              {
+                "lineHeight": "14px",
+                "fontWeight": "400"
+              }
+            ],
+            "label-sm": [
+              "10px",
+              {
+                "lineHeight": "12px",
+                "letterSpacing": "0.04em",
+                "fontWeight": "500"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      user-select: none;
+    }
+    .halftone-accent {
+      background-image: radial-gradient(rgba(84, 218, 202, 0.14) 1px, transparent 1px);
+      background-size: 8px 8px;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #262a31;
+      border-radius: 0.125rem;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3c4947;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body-md text-body-md antialiased selection:bg-primary-container selection:text-on-primary-container overflow-hidden h-screen w-screen flex flex-col">
+<!-- Top Frameless Titlebar -->
+<header class="bg-surface-container-lowest dark:bg-surface-container-lowest border-b border-outline-variant dark:border-outline-variant flex justify-between items-center w-full px-space-md h-8 shrink-0 z-40">
+<div class="flex items-center gap-space-sm">
+<span class="text-headline-sm font-headline-sm text-on-surface dark:text-on-surface tracking-tight">V-Ampere</span>
+<span class="text-on-surface-variant text-label-md font-label-md">/</span>
+<span class="text-on-surface-variant text-label-md font-label-md">Library</span>
+<span class="text-primary text-label-md font-label-md">•</span>
+<span class="text-on-surface text-label-md font-label-md">Night Relay</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Equalizer">
+<span class="material-symbols-outlined">equalizer</span>
+</button>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Convert">
+<span class="material-symbols-outlined">swap_horiz</span>
+</button>
+<button class="p-1 rounded text-primary dark:text-primary hover:bg-surface-container-high dark:hover:bg-surface-container-high active:scale-95 transition-all duration-150" title="Dark Mode">
+<span class="material-symbols-outlined">dark_mode</span>
+</button>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Pin Window">
+<span class="material-symbols-outlined">push_pin</span>
+</button>
+<div class="w-px h-3.5 bg-outline-variant mx-space-xs"></div>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Minimize">
+<span class="material-symbols-outlined">minimize</span>
+</button>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Maximize">
+<span class="material-symbols-outlined">crop_square</span>
+</button>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-error-container hover:text-on-error-container active:scale-95 transition-all duration-150" title="Close">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+</header>
+<!-- Main Desktop Workspace -->
+<div class="flex flex-1 min-h-0 overflow-hidden pb-16">
+<!-- Left Navigation Sidebar -->
+<aside class="bg-surface-container-low dark:bg-surface-container-low border-r border-outline-variant dark:border-outline-variant flex flex-col justify-between h-full py-space-md px-space-sm w-14 lg:w-52 shrink-0 transition-all duration-150">
+<div class="flex flex-col gap-space-lg">
+<!-- V-Ampere Geometric V Mark Header -->
+<div class="flex items-center gap-space-sm px-space-xs">
+<div class="w-7 h-7 rounded bg-surface-container-high border border-outline-variant flex items-center justify-center shrink-0">
+<svg aria-label="V-Ampere geometric V mark" fill="none" height="16" viewbox="0 0 24 24" width="16">
+<path d="M4 5L12 19L20 5" stroke="#54daca" stroke-linecap="square" stroke-linejoin="miter" stroke-width="2.5"></path>
+<path d="M9 5L12 10.5L15 5" stroke="#dfe2eb" stroke-linecap="square" stroke-width="1.5"></path>
+</svg>
+</div>
+<div class="hidden lg:flex flex-col min-w-0">
+<span class="text-headline-sm font-headline-sm text-on-surface dark:text-on-surface truncate">V-Ampere</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant truncate">Audio &amp; Video</span>
+</div>
+</div>
+<!-- Navigation Items -->
+<nav class="flex flex-col gap-space-xs">
+<a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded bg-surface-container text-primary dark:text-primary font-semibold hover:bg-surface-container-high dark:hover:bg-surface-container-high active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">library_music</span>
+<span class="hidden lg:inline text-body-md font-body-md">Library</span>
+</a>
+<a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">movie</span>
+<span class="hidden lg:inline text-body-md font-body-md">Theater</span>
+</a>
+<a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">equalizer</span>
+<span class="hidden lg:inline text-body-md font-body-md">Effects</span>
+</a>
+<a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined">swap_horiz</span>
+<span class="hidden lg:inline text-body-md font-body-md">Convert</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Audio Engine Status -->
+<div class="hidden lg:flex flex-col gap-space-xs p-space-sm rounded bg-surface-container-lowest border border-outline-variant">
+<div class="flex items-center justify-between">
+<span class="text-label-sm font-label-sm text-on-surface-variant">PIPEWIRE / ALSA</span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+</div>
+<span class="text-mono-sm font-mono-sm text-primary truncate">DAC-X6 24-bit/96kHz</span>
+</div>
+</aside>
+<!-- Center Main Workspace -->
+<main class="flex-1 flex flex-col min-w-0 bg-surface overflow-y-auto">
+<!-- Sub-navigation Bar -->
+<div class="flex items-center justify-between px-space-lg py-space-sm border-b border-outline-variant bg-surface-container-lowest/60 backdrop-blur-md sticky top-0 z-20">
+<div class="flex items-center gap-space-xs">
+<button class="px-space-md py-space-xs rounded bg-surface-container-high text-primary text-label-md font-label-md border border-outline-variant">Albums</button>
+<button class="px-space-md py-space-xs rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-label-md font-label-md transition-colors">Tracks</button>
+<button class="px-space-md py-space-xs rounded text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-label-md font-label-md transition-colors">Videos</button>
+</div>
+<div class="relative w-48 sm:w-64">
+<span class="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none" style="font-size: 15px;">search</span>
+<input class="w-full h-7 pl-7 pr-2 bg-surface-container-lowest border border-outline-variant rounded text-body-sm font-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container" placeholder="Filter tracks..." type="text"/>
+</div>
+</div>
+<!-- Album Detail Hero -->
+<section class="relative px-space-lg py-space-xl border-b border-outline-variant overflow-hidden">
+<div class="absolute inset-0 halftone-accent opacity-60 pointer-events-none"></div>
+<div class="relative z-10 flex flex-col md:flex-row items-start md:items-end gap-space-xl">
+<!-- Large Square Album Cover -->
+<div class="w-44 h-44 sm:w-52 sm:h-52 rounded-lg overflow-hidden border border-outline-variant bg-surface-container-lowest shrink-0">
+<img class="w-full h-full object-cover" data-alt="An original monochrome cobalt-blue manga halftone illustration of an adult female audio engineer wearing studio headphones in a dark obsidian recording studio. Dramatic rim lighting in cool cyan and deep cobalt blue highlights her focused expression, studio condenser microphone, and analog mixing console. Crisp ink linework, fine halftone dot shading, high-contrast Cyber-Prism Obsidian aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCTpsSCk5vZBn3-yBo2s69sXvl2CR3WrQI6eUrUoGrJ45nACe_Ywb1xO63mXrTnzPhllhc7VU8XnS4GXqRob2KK0GsWXVE8Tju0Mmtrq5Xk3eP--spNY_ukNHijOHRr7UtuKrZsmArN_rwmTL9pHnkXmv8u7qie3B9xc-IcNpmNkAL9VxwtTBESvJWRIBbaDtZISMVUUC0vTY2e4IIpXxpsvJKFxGjMfhv07-3X9DaRqW0XY5-1-NqiFbJa5wylomI"/>
+</div>
+<!-- Album Metadata & Actions -->
+<div class="flex flex-col gap-space-sm min-w-0">
+<div class="flex flex-wrap items-center gap-space-xs">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant text-mono-sm font-mono-sm text-primary">FLAC 24-BIT / 96kHz</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant text-mono-sm font-mono-sm text-on-surface-variant">2024</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-lowest border border-outline-variant text-mono-sm font-mono-sm text-on-surface-variant">9 TRACKS • 42:18</span>
+</div>
+<div>
+<h1 class="text-headline-lg font-headline-lg text-on-surface tracking-tight">Night Relay</h1>
+<p class="text-headline-md font-headline-md text-secondary mt-0.5">Sora Vale</p>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm pt-space-xs">
+<button class="flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-primary-container text-on-primary-container font-label-md text-label-md hover:bg-primary active:scale-[0.98] transition-all duration-150" id="play-album-btn">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1; font-size: 16px;">play_arrow</span>
+<span>Play Album</span>
+</button>
+<button class="flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container-high font-label-md text-label-md active:scale-[0.98] transition-all duration-150">
+<span class="material-symbols-outlined" style="font-size: 16px;">shuffle</span>
+<span>Shuffle</span>
+</button>
+<button class="flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container-high font-label-md text-label-md active:scale-[0.98] transition-all duration-150">
+<span class="material-symbols-outlined" style="font-size: 16px;">playlist_add</span>
+<span>Add to Queue</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<!-- Tracklist Table -->
+<section class="px-space-lg py-space-md">
+<div class="grid grid-cols-[2.25rem_1fr_auto_auto] items-center gap-space-md px-space-sm pb-space-xs border-b border-outline-variant text-label-sm font-label-sm text-on-surface-variant">
+<span class="text-center">#</span>
+<span>TITLE</span>
+<span class="hidden sm:inline text-right">FORMAT</span>
+<span class="text-right">DURATION</span>
+</div>
+<div class="divide-y divide-outline-variant/40" id="tracklist-rows">
+<!-- Track 01 -->
+<div class="track-row grid grid-cols-[2.25rem_1fr_auto_auto] items-center gap-space-md px-space-sm h-9 hover:bg-surface-container-low cursor-pointer transition-colors" data-duration="04:12" data-title="Carrier Signal">
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-center">01</span>
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="text-body-md font-body-md text-on-surface truncate">Carrier Signal</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate hidden md:inline">Studio Master</span>
+</div>
+<span class="hidden sm:inline text-mono-sm font-mono-sm text-on-surface-variant">FLAC 24/96</span>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-right">04:12</span>
+</div>
+<!-- Track 02 (Currently Playing) -->
+<div class="track-row grid grid-cols-[2.25rem_1fr_auto_auto] items-center gap-space-md px-space-sm h-9 bg-surface-container border-l-2 border-primary-container cursor-pointer transition-colors" data-duration="03:45" data-title="Night Relay">
+<span class="flex items-center justify-center text-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1; font-size: 16px;">graphic_eq</span>
+</span>
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="text-body-md font-body-md text-primary font-semibold truncate">Night Relay</span>
+<span class="text-body-sm font-body-sm text-secondary truncate hidden md:inline">feat. Kaelen Voss</span>
+</div>
+<span class="hidden sm:inline text-mono-sm font-mono-sm text-primary">FLAC 24/96</span>
+<span class="text-mono-sm font-mono-sm text-primary text-right">03:45</span>
+</div>
+<!-- Track 03 -->
+<div class="track-row grid grid-cols-[2.25rem_1fr_auto_auto] items-center gap-space-md px-space-sm h-9 hover:bg-surface-container-low cursor-pointer transition-colors" data-duration="05:08" data-title="Sub-Harmonic Drift">
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-center">03</span>
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="text-body-md font-body-md text-on-surface truncate">Sub-Harmonic Drift</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate hidden md:inline">Analog Tape Mix</span>
+</div>
+<span class="hidden sm:inline text-mono-sm font-mono-sm text-on-surface-variant">FLAC 24/96</span>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-right">05:08</span>
+</div>
+<!-- Track 04 -->
+<div class="track-row grid grid-cols-[2.25rem_1fr_auto_auto] items-center gap-space-md px-space-sm h-9 hover:bg-surface-container-low cursor-pointer transition-colors" data-duration="04:36" data-title="Cobalt Halftone">
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-center">04</span>
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="text-body-md font-body-md text-on-surface truncate">Cobalt Halftone</span>
+</div>
+<span class="hidden sm:inline text-mono-sm font-mono-sm text-on-surface-variant">FLAC 24/96</span>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-right">04:36</span>
+</div>
+<!-- Track 05 -->
+<div class="track-row grid grid-cols-[2.25rem_1fr_auto_auto] items-center gap-space-md px-space-sm h-9 hover:bg-surface-container-low cursor-pointer transition-colors" data-duration="03:54" data-title="Zero-Crossing">
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-center">05</span>
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="text-body-md font-body-md text-on-surface truncate">Zero-Crossing</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate hidden md:inline">Binaural Cut</span>
+</div>
+<span class="hidden sm:inline text-mono-sm font-mono-sm text-on-surface-variant">FLAC 24/96</span>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-right">03:54</span>
+</div>
+<!-- Track 06 -->
+<div class="track-row grid grid-cols-[2.25rem_1fr_auto_auto] items-center gap-space-md px-space-sm h-9 hover:bg-surface-container-low cursor-pointer transition-colors" data-duration="04:49" data-title="Phase Lock Loop">
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-center">06</span>
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="text-body-md font-body-md text-on-surface truncate">Phase Lock Loop</span>
+</div>
+<span class="hidden sm:inline text-mono-sm font-mono-sm text-on-surface-variant">FLAC 24/96</span>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-right">04:49</span>
+</div>
+<!-- Track 07 -->
+<div class="track-row grid grid-cols-[2.25rem_1fr_auto_auto] items-center gap-space-md px-space-sm h-9 hover:bg-surface-container-low cursor-pointer transition-colors" data-duration="05:22" data-title="Dead-Air Telemetry">
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-center">07</span>
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="text-body-md font-body-md text-on-surface truncate">Dead-Air Telemetry</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate hidden md:inline">feat. MIRA-9</span>
+</div>
+<span class="hidden sm:inline text-mono-sm font-mono-sm text-on-surface-variant">FLAC 24/96</span>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-right">05:22</span>
+</div>
+<!-- Track 08 -->
+<div class="track-row grid grid-cols-[2.25rem_1fr_auto_auto] items-center gap-space-md px-space-sm h-9 hover:bg-surface-container-low cursor-pointer transition-colors" data-duration="04:18" data-title="Obsidian Bus">
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-center">08</span>
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="text-body-md font-body-md text-on-surface truncate">Obsidian Bus</span>
+</div>
+<span class="hidden sm:inline text-mono-sm font-mono-sm text-on-surface-variant">FLAC 24/96</span>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-right">04:18</span>
+</div>
+<!-- Track 09 -->
+<div class="track-row grid grid-cols-[2.25rem_1fr_auto_auto] items-center gap-space-md px-space-sm h-9 hover:bg-surface-container-low cursor-pointer transition-colors" data-duration="06:14" data-title="Sign-Off (04:00 AM)">
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-center">09</span>
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="text-body-md font-body-md text-on-surface truncate">Sign-Off (04:00 AM)</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant truncate hidden md:inline">Tape Outtake</span>
+</div>
+<span class="hidden sm:inline text-mono-sm font-mono-sm text-on-surface-variant">FLAC 24/96</span>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant text-right">06:14</span>
+</div>
+</div>
+</section>
+</main>
+<!-- Right 'Up Next' Queue Panel -->
+<aside class="hidden xl:flex flex-col w-72 bg-surface-container-low border-l border-outline-variant shrink-0">
+<div class="flex items-center justify-between px-space-md py-space-sm border-b border-outline-variant">
+<div class="flex items-center gap-space-xs">
+<span class="text-headline-sm font-headline-sm text-on-surface">Up next</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-mono-sm font-mono-sm text-primary">4</span>
+</div>
+<button class="text-label-md font-label-md text-on-surface-variant hover:text-on-surface transition-colors">Clear</button>
+</div>
+<div class="flex-1 overflow-y-auto p-space-sm flex flex-col gap-space-xs">
+<div class="flex items-center gap-space-sm p-space-xs rounded hover:bg-surface-container cursor-pointer transition-colors">
+<img class="w-9 h-9 rounded object-cover border border-outline-variant shrink-0" data-alt="Minimalist dark obsidian album cover featuring a glowing cyan oscilloscope sine wave against a matte charcoal grid. Clean geometric precision, subtle glassmorphism reflection, Cyber-Prism Obsidian aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDBFrTpH_gzVCQNDuXtYNIkdu-8KwkVnfRMEgc2kB-qiTHfcY6Sg3RCGnS8yn9f_ITivb5AR0ZgE9YbV-2vvF7Z6xZMw8j58WJ3HljK6WflkOXpZqZj96HOYFLzFdFoS4liAn5kpm9dIJQge5JHdsxcIzkHygdes_mTI7fDehKR2Pg5omiFAzvIvW8-Ln7QIRj2JNvbQSpZnPsoj4w43mwpXDisJJdHXuoOe8TTXG7goEFsiQZvAkXtz2Xjc8ygdBc"/>
+<div class="flex flex-col min-w-0 flex-1">
+<span class="text-body-sm font-body-sm text-on-surface truncate">Sub-Harmonic Drift</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant truncate">Sora Vale</span>
+</div>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant">05:08</span>
+</div>
+<div class="flex items-center gap-space-sm p-space-xs rounded hover:bg-surface-container cursor-pointer transition-colors">
+<img class="w-9 h-9 rounded object-cover border border-outline-variant shrink-0" data-alt="Monochrome cobalt-blue manga halftone close-up of a modular synthesizer patch bay with glowing mint LED indicators in a dark studio. High contrast ink linework, Cyber-Prism Obsidian aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC9MJ_JsE05lwNbT04NqYcAi57XB8Q6JX9kgGtHeeAI6ER8FCr9goc4OcXzkucbAELei1fPCdlpIjApB-oAdnRBCpEl9gbmwICsIYLT2NdwMKO4V-ImwSvi82cyscdTFnPL66UMgW_B79nQaY6BDnKeg87wREhO4jhmIz0CsUUg9aKHkFuVaZ0Y8W8DSBTbQEaCKLsuC3XjtKr3lPDNUAs9U0JN1c2erou8FZ5YyTlNQ4szky6SzVXx1vtGT6CG4ng"/>
+<div class="flex flex-col min-w-0 flex-1">
+<span class="text-body-sm font-body-sm text-on-surface truncate">Cobalt Halftone</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant truncate">Sora Vale</span>
+</div>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant">04:36</span>
+</div>
+<div class="flex items-center gap-space-sm p-space-xs rounded hover:bg-surface-container cursor-pointer transition-colors">
+<img class="w-9 h-9 rounded object-cover border border-outline-variant shrink-0" data-alt="Dark architectural audio studio interior with acoustic foam panels and a single mint-teal laser beam cutting through obsidian shadow. Minimalist, precision-engineered Cyber-Prism Obsidian aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuACtuAVPkhOPmHesFE2xb_xKzgjKDh3oR9K4hL0U9RfycVfSM-Vymgk2hEjyGHA6Y13IgGUR52Yv_pZmjk2ERxXWz5FRp5txpFj8m7IpfZaksCVEwxTJV6Pghj2vCaC8pUUzK7vl9c-yVfamJnl07GWyEwoAh5-zXhCUBQkb9MWrsyZ4e9yFUUDJlIuckVLurqQnv4y1JBkOaJHWzf_MFrYcleErbfd9AAmTtln7GhI3AumS87UKyF5Q5b0TdZGnEY"/>
+<div class="flex flex-col min-w-0 flex-1">
+<span class="text-body-sm font-body-sm text-on-surface truncate">Zero-Crossing</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant truncate">Sora Vale</span>
+</div>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant">03:54</span>
+</div>
+<div class="flex items-center gap-space-sm p-space-xs rounded hover:bg-surface-container cursor-pointer transition-colors">
+<img class="w-9 h-9 rounded object-cover border border-outline-variant shrink-0" data-alt="Macro photograph of a brushed black aluminum DAC volume knob illuminated by a subtle cyan ring light in a dark room. Crisp metallic texture, Cyber-Prism Obsidian aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCoBlP7YdPHzhrVyslBvZRf5-sRAitiEtnikkqyzinUEf_QBzCAO7POl6rGHvUUBAkTY_tHowNQ5gf19wGvgU2X_rYoY0Q4XLZI1judFglF45fdU-CXbYN0unX41ZKcEocl8Tlks5Gnd1UiE4rZ_dv94u0dwV09ljTxR9ieeAoHZx2kBH3kSEWt75E3CQ7jxRkBPrYZKrqt2tMQAwA1qMvMHBh2PMjdHA9YuVp_ApKQLnwdKlI8rFsoIMCO7DPNpus"/>
+<div class="flex flex-col min-w-0 flex-1">
+<span class="text-body-sm font-body-sm text-on-surface truncate">Phase Lock Loop</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant truncate">Sora Vale</span>
+</div>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant">04:49</span>
+</div>
+</div>
+</aside>
+</div>
+<!-- Bottom Persistent Waveform Transport Bar -->
+<footer class="bg-surface-container-low/90 dark:bg-surface-container-low/90 backdrop-blur-md border-t border-outline-variant dark:border-outline-variant fixed bottom-0 left-0 w-full z-50 flex items-center justify-between px-space-lg py-space-sm gap-gutter h-16">
+<!-- Current Track Info -->
+<div class="flex items-center gap-space-sm w-48 lg:w-64 shrink-0 min-w-0">
+<img class="w-10 h-10 rounded object-cover border border-outline-variant shrink-0" data-alt="Square album thumbnail of an adult female audio engineer wearing studio headphones in monochrome cobalt-blue manga halftone style on a dark obsidian background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDHhteDXSinrOYjGNkrN63qC8wZZEpaRc9nxSmpxGJ8GyEqdYGB-wI339h73ahHJsYL3SLObtdb6Jcd6kSKR-9smdkIWeB8eoootwuSq6GnC1Iv1hOyxpH8xckT5D_hgrJT1GCYSM44CODpv_hekXErsy6J5WK56W6W8WPdJ0zJkXOTB3hgRvo1gGEF84QuyUCTV3PneLHPk5m5jOIGqA_NZxbS71PE3qzNABwgKxzyMDCSt5Nx4mCxgOaazeY-ZX8"/>
+<div class="flex flex-col min-w-0">
+<span class="text-body-md font-body-md text-on-surface font-semibold truncate" id="now-playing-title">Night Relay</span>
+<span class="text-label-md font-label-md text-on-surface-variant truncate">Sora Vale</span>
+</div>
+</div>
+<!-- Transport Controls + Glass Waveform -->
+<div class="flex flex-col items-center flex-1 max-w-2xl gap-1">
+<div class="flex items-center gap-space-sm">
+<button class="p-1 rounded text-primary dark:text-primary hover:bg-surface-container-high dark:hover:bg-surface-container-high active:scale-95 transition-all duration-150" title="Shuffle">
+<span class="material-symbols-outlined" style="font-size: 16px;">shuffle</span>
+</button>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Previous">
+<span class="material-symbols-outlined">skip_previous</span>
+</button>
+<button class="w-7 h-7 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center hover:bg-primary active:scale-95 transition-all duration-150" id="transport-play-btn" title="Pause">
+<span class="material-symbols-outlined" id="transport-play-icon" style="font-variation-settings: 'FILL' 1; font-size: 18px;">pause</span>
+</button>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Stop">
+<span class="material-symbols-outlined">stop</span>
+</button>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Next">
+<span class="material-symbols-outlined">skip_next</span>
+</button>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Repeat">
+<span class="material-symbols-outlined" style="font-size: 16px;">repeat</span>
+</button>
+</div>
+<!-- Segmented Waveform Seek Bar -->
+<div class="flex items-center gap-space-sm w-full">
+<span class="text-mono-sm font-mono-sm text-primary w-9 text-right">01:42</span>
+<div class="flex-1 h-4 flex items-center gap-[2px] cursor-pointer px-1 rounded bg-surface-container-lowest/70 border border-outline-variant/50" id="waveform-bar">
+<!-- Elapsed bars (mint #54daca) -->
+<div class="flex-1 h-2 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-3 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-1.5 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-3.5 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-2.5 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-3 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-2 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-3.5 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-1.5 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-2.5 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-3 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-2 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-3.5 bg-primary-container rounded-sm"></div>
+<div class="flex-1 h-2.5 bg-primary-container rounded-sm"></div>
+<!-- Remaining bars (muted slate) -->
+<div class="flex-1 h-2 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-3 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-1.5 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-2.5 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-3.5 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-2 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-1.5 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-3 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-2.5 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-2 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-3 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-1.5 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-2.5 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-2 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-1.5 bg-outline-variant/60 rounded-sm"></div>
+<div class="flex-1 h-2 bg-outline-variant/60 rounded-sm"></div>
+</div>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant w-9" id="now-playing-duration">03:45</span>
+</div>
+</div>
+<!-- Volume & Queue -->
+<div class="hidden md:flex items-center justify-end gap-space-sm w-48 lg:w-64 shrink-0">
+<button class="p-1 rounded text-on-surface-variant hover:text-on-surface transition-colors" title="Volume">
+<span class="material-symbols-outlined">volume_up</span>
+</button>
+<div class="w-24 h-1.5 bg-surface-container-highest rounded-full overflow-hidden cursor-pointer">
+<div class="w-3/4 h-full bg-primary-container"></div>
+</div>
+<button class="p-1 rounded text-primary hover:bg-surface-container-high transition-colors" title="Queue">
+<span class="material-symbols-outlined">queue_music</span>
+</button>
+</div>
+</footer>
+<script>
+    const playBtn = document.getElementById('transport-play-btn');
+    const playIcon = document.getElementById('transport-play-icon');
+    let isPlaying = true;
+
+    playBtn.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      playIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+    });
+
+    const trackRows = document.querySelectorAll('.track-row');
+    const nowPlayingTitle = document.getElementById('now-playing-title');
+    const nowPlayingDuration = document.getElementById('now-playing-duration');
+
+    trackRows.forEach((row) => {
+      row.addEventListener('click', () => {
+        nowPlayingTitle.textContent = row.dataset.title;
+        nowPlayingDuration.textContent = row.dataset.duration;
+        isPlaying = true;
+        playIcon.textContent = 'pause';
+      });
+    });
+  </script>
+</body></html>

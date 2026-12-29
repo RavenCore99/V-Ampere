@@ -1,0 +1,132 @@
+[
+  {
+    "evidence_id": "ev_1f13c5a91b4d0ef07b6ed513347ba9df33eed73213a8f3e395328d622f3c6272",
+    "subject": {
+      "identity": {
+        "kind": "file",
+        "sha256": "43756eb26edc77cf976d20e416a63d4289c5f2990e562446db3bfe4c7a622541",
+        "selection": null,
+        "format": "elf",
+        "architecture": "x86_64"
+      },
+      "name": "vlc",
+      "local_path": "/usr/bin/vlc"
+    },
+    "provider": {
+      "id": "rea-elf-dependencies",
+      "name": "REA ELF dependency parser",
+      "version": "1"
+    },
+    "operation": "inspect_elf_dependencies",
+    "needed": [
+      {
+        "index": 0,
+        "name": "libvlc.so.5",
+        "name_offset": 524
+      },
+      {
+        "index": 1,
+        "name": "libc.so.6",
+        "name_offset": 536
+      }
+    ],
+    "coverage": {
+      "status": "complete",
+      "reason": null,
+      "examined_needed": 2,
+      "examined_versions": 9,
+      "examined_imports": 38
+    },
+    "issues": [],
+    "limitations": [
+      "This workflow does not execute the image, invoke the dynamic loader, or resolve DT_NEEDED paths against the host filesystem.",
+      "$ORIGIN, $LIB, and $PLATFORM tokens are reported as written; they are not expanded.",
+      "Derived version maxima compare GNU-style NAME_x.y strings and do not establish ABI compatibility."
+    ]
+  },
+  {
+    "evidence_id": "ev_af1807a72740d2d531d199f2849dfd7d1665843d08e3d16c21fd8aa9253650f8",
+    "subject": {
+      "identity": {
+        "kind": "file",
+        "sha256": "c056bd5a78155dc1d3e00bd0b7ab9a1ae4b3c0149216fce46d75cd89e8f25686",
+        "selection": null,
+        "format": "elf",
+        "architecture": "x86_64"
+      },
+      "name": "libqt_plugin.so",
+      "local_path": "/usr/lib/vlc/plugins/gui/libqt_plugin.so"
+    },
+    "provider": {
+      "id": "rea-elf-dependencies",
+      "name": "REA ELF dependency parser",
+      "version": "1"
+    },
+    "operation": "inspect_elf_dependencies",
+    "needed": [
+      {
+        "index": 0,
+        "name": "libvlccore.so.9",
+        "name_offset": 97712
+      },
+      {
+        "index": 1,
+        "name": "libQt6Svg.so.6",
+        "name_offset": 97728
+      },
+      {
+        "index": 2,
+        "name": "libQt6Widgets.so.6",
+        "name_offset": 97743
+      },
+      {
+        "index": 3,
+        "name": "libQt6Gui.so.6",
+        "name_offset": 97762
+      },
+      {
+        "index": 4,
+        "name": "libQt6Core.so.6",
+        "name_offset": 97777
+      },
+      {
+        "index": 5,
+        "name": "libm.so.6",
+        "name_offset": 97793
+      },
+      {
+        "index": 6,
+        "name": "libX11.so.6",
+        "name_offset": 97803
+      },
+      {
+        "index": 7,
+        "name": "libstdc++.so.6",
+        "name_offset": 97815
+      },
+      {
+        "index": 8,
+        "name": "libgcc_s.so.1",
+        "name_offset": 97830
+      },
+      {
+        "index": 9,
+        "name": "libc.so.6",
+        "name_offset": 97844
+      }
+    ],
+    "coverage": {
+      "status": "complete",
+      "reason": null,
+      "examined_needed": 10,
+      "examined_versions": 31,
+      "examined_imports": 2534
+    },
+    "issues": [],
+    "limitations": [
+      "This workflow does not execute the image, invoke the dynamic loader, or resolve DT_NEEDED paths against the host filesystem.",
+      "$ORIGIN, $LIB, and $PLATFORM tokens are reported as written; they are not expanded.",
+      "Derived version maxima compare GNU-style NAME_x.y strings and do not establish ABI compatibility."
+    ]
+  }
+]

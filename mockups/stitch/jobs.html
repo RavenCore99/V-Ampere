@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>V-Ampere — Convert</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline-variant": "#3c4947",
+            "inverse-on-surface": "#2d3137",
+            "surface-tint": "#55dbcb",
+            "on-tertiary-container": "#774700",
+            "on-primary": "#003732",
+            "surface-variant": "#31353c",
+            "tertiary-fixed-dim": "#ffb86a",
+            "surface-bright": "#353940",
+            "surface-container-lowest": "#0a0e14",
+            "secondary-fixed-dim": "#a1d0c8",
+            "surface-container-highest": "#31353c",
+            "error-container": "#93000a",
+            "surface": "#10141a",
+            "on-secondary-fixed": "#00201c",
+            "outline": "#869490",
+            "tertiary-fixed": "#ffdcbc",
+            "on-tertiary-fixed": "#2c1700",
+            "background": "#10141a",
+            "surface-container-low": "#181c22",
+            "on-tertiary": "#492900",
+            "on-tertiary-fixed-variant": "#683d00",
+            "on-error": "#690005",
+            "on-secondary-fixed-variant": "#204e48",
+            "primary-fixed-dim": "#55dbcb",
+            "secondary": "#a1d0c8",
+            "tertiary-container": "#ffb767",
+            "on-surface": "#dfe2eb",
+            "primary-fixed": "#75f7e7",
+            "primary": "#74f7e6",
+            "surface-dim": "#10141a",
+            "surface-container": "#1c2026",
+            "primary-container": "#54daca",
+            "on-primary-fixed-variant": "#005049",
+            "error": "#ffb4ab",
+            "inverse-surface": "#dfe2eb",
+            "surface-container-high": "#262a31",
+            "tertiary": "#ffdbb9",
+            "on-background": "#dfe2eb",
+            "secondary-container": "#204e48",
+            "on-error-container": "#ffdad6",
+            "on-primary-container": "#005d54",
+            "on-primary-fixed": "#00201c",
+            "on-secondary": "#033732",
+            "on-surface-variant": "#bbcac6",
+            "on-secondary-container": "#90beb6",
+            "secondary-fixed": "#bcece4",
+            "inverse-primary": "#006a61"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xl": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "margin": "1rem",
+            "gutter": "0.75rem",
+            "space-lg": "1rem",
+            "space-md": "0.75rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Geist"],
+            "headline-md": ["Geist"],
+            "body-sm": ["Geist"],
+            "label-sm": ["Geist"],
+            "mono-sm": ["JetBrains Mono"],
+            "headline-sm": ["Geist"],
+            "body-md": ["Geist"],
+            "label-md": ["Geist"],
+            "mono-md": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "headline-lg": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-md": ["16px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "label-sm": ["10px", { "lineHeight": "12px", "letterSpacing": "0.04em", "fontWeight": "500" }],
+            "mono-sm": ["11px", { "lineHeight": "14px", "fontWeight": "400" }],
+            "headline-sm": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "label-md": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "mono-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      user-select: none;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0e14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #262a31;
+      border-radius: 2px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3c4947;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface font-body-md antialiased h-screen w-screen overflow-hidden flex flex-col select-none">
+<!-- TopNavBar: Slim Frameless Titlebar -->
+<header class="bg-surface-container-lowest dark:bg-surface-container-lowest border-b border-outline-variant dark:border-outline-variant docked full-width top-0 h-8 flex justify-between items-center w-full px-space-md shrink-0 z-40">
+<div class="flex items-center gap-space-sm">
+<div class="w-4 h-4 flex items-center justify-center rounded bg-primary-container text-on-primary font-mono-sm text-mono-sm font-bold">
+        V
+      </div>
+<span class="text-headline-sm font-headline-sm text-on-surface dark:text-on-surface tracking-tight">V-Ampere</span>
+<span class="text-on-surface-variant font-mono-sm text-mono-sm">/</span>
+<span class="text-label-md font-label-md text-primary dark:text-primary">Convert</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Equalizer" type="button">
+<span class="material-symbols-outlined" data-icon="equalizer">equalizer</span>
+</button>
+<button class="p-1 rounded text-primary dark:text-primary hover:bg-surface-container-high dark:hover:bg-surface-container-high active:scale-95 transition-all duration-150" title="Convert" type="button">
+<span class="material-symbols-outlined" data-icon="swap_horiz">swap_horiz</span>
+</button>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Theme" type="button">
+<span class="material-symbols-outlined" data-icon="dark_mode">dark_mode</span>
+</button>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Always on Top" type="button">
+<span class="material-symbols-outlined" data-icon="push_pin">push_pin</span>
+</button>
+<div class="w-px h-3.5 bg-outline-variant mx-space-xs"></div>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Minimize" type="button">
+<span class="material-symbols-outlined" data-icon="minimize">minimize</span>
+</button>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface active:scale-95 transition-all duration-150" title="Maximize" type="button">
+<span class="material-symbols-outlined" data-icon="crop_square">crop_square</span>
+</button>
+<button class="p-1 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-error-container hover:text-on-error-container active:scale-95 transition-all duration-150" title="Close" type="button">
+<span class="material-symbols-outlined" data-icon="close">close</span>
+</button>
+</div>
+</header>
+<!-- Main Body Shell -->
+<div class="flex flex-1 min-h-0 overflow-hidden pb-16">
+<!-- SideNavBar -->
+<aside class="bg-surface-container-low dark:bg-surface-container-low border-r border-outline-variant dark:border-outline-variant w-14 md:w-52 shrink-0 flex flex-col justify-between h-full py-space-md px-space-sm">
+<div class="flex flex-col gap-space-lg">
+<!-- Header -->
+<div class="flex items-center gap-space-sm px-space-xs">
+<div class="w-7 h-7 rounded bg-primary-container/15 border border-primary-container/40 flex items-center justify-center shrink-0">
+<span class="text-primary font-mono-md text-mono-md font-bold">V</span>
+</div>
+<div class="hidden md:flex flex-col min-w-0">
+<span class="text-headline-sm font-headline-sm text-on-surface dark:text-on-surface truncate">V-Ampere</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant truncate">Audio &amp; Video</span>
+</div>
+</div>
+<!-- Nav Items -->
+<nav class="flex flex-col gap-space-xs">
+<a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="library_music">library_music</span>
+<span class="hidden md:inline text-body-md font-body-md">Library</span>
+</a>
+<a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="movie">movie</span>
+<span class="hidden md:inline text-body-md font-body-md">Theater</span>
+</a>
+<a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="equalizer">equalizer</span>
+<span class="hidden md:inline text-body-md font-body-md">Effects</span>
+</a>
+<a class="flex items-center gap-space-sm px-space-sm py-space-sm rounded bg-primary-container/10 border-l-2 border-primary-container text-primary dark:text-primary font-semibold hover:bg-surface-container dark:hover:bg-surface-container active:scale-[0.98] transition-all duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="swap_horiz" style="font-variation-settings: 'FILL' 1;">swap_horiz</span>
+<span class="hidden md:inline text-body-md font-body-md">Convert</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Hardware Status Badge -->
+<div class="hidden md:flex flex-col gap-space-xs p-space-sm rounded bg-surface-container-lowest border border-outline-variant">
+<div class="flex items-center justify-between">
+<span class="text-label-sm font-label-sm text-on-surface-variant">ENCODER</span>
+<span class="text-mono-sm font-mono-sm text-primary">NVENC</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-label-sm font-label-sm text-on-surface-variant">THREADS</span>
+<span class="text-mono-sm font-mono-sm text-on-surface">16/16</span>
+</div>
+</div>
+</aside>
+<!-- Main Workspace: Two Columns -->
+<main class="flex-1 min-w-0 bg-surface flex flex-col lg:flex-row overflow-hidden">
+<!-- Left/Center Column: Batch Export Progress -->
+<section class="flex-1 min-w-0 flex flex-col border-b lg:border-b-0 lg:border-r border-outline-variant overflow-y-auto">
+<!-- Header Bar -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm px-space-lg py-space-md border-b border-outline-variant bg-surface-container-lowest/60">
+<div class="flex items-center gap-space-md">
+<h1 class="text-headline-md font-headline-md text-on-surface">Batch Export Progress</h1>
+<span class="px-space-sm py-0.5 rounded border border-outline-variant bg-surface-container-low text-mono-sm font-mono-sm text-on-surface-variant">
+              3 JOBS · 1 COMPLETED · 1 ENCODING
+            </span>
+</div>
+<div class="flex items-center gap-space-xs">
+<button class="px-space-sm py-1 rounded border border-outline-variant bg-surface-container-low text-label-md font-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors flex items-center gap-1" type="button">
+<span class="material-symbols-outlined text-[15px]" data-icon="add">add</span>
+<span>Add Files</span>
+</button>
+<button class="px-space-sm py-1 rounded border border-outline-variant bg-surface-container-low text-label-md font-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" type="button">
+              Clear Done
+            </button>
+</div>
+</div>
+<!-- Table Header -->
+<div class="grid grid-cols-12 gap-gutter px-space-lg py-space-xs border-b border-outline-variant bg-surface-container-low/50 text-label-sm font-label-sm text-on-surface-variant">
+<div class="col-span-6 sm:col-span-5">SOURCE FILE</div>
+<div class="hidden sm:block sm:col-span-3">FORMAT / STREAM</div>
+<div class="col-span-2 text-right">DURATION</div>
+<div class="col-span-4 sm:col-span-2 text-right">STATUS</div>
+</div>
+<!-- Job List (3 Media Jobs) -->
+<div class="divide-y divide-outline-variant">
+<!-- Job 1: Completed -->
+<div class="grid grid-cols-12 gap-gutter items-center px-space-lg py-space-md hover:bg-surface-container-low transition-colors">
+<div class="col-span-6 sm:col-span-5 flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-primary shrink-0" data-icon="check_circle" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<div class="min-w-0">
+<p class="text-body-md font-body-md text-on-surface truncate">01_night_relay_master.mkv</p>
+<p class="text-mono-sm font-mono-sm text-on-surface-variant sm:hidden">4K · 60fps · FLAC</p>
+</div>
+</div>
+<div class="hidden sm:flex sm:col-span-3 items-center gap-1.5">
+<span class="px-1.5 py-0.5 rounded border border-outline-variant bg-surface-container-lowest text-mono-sm font-mono-sm text-on-surface-variant">4K · 60fps · FLAC</span>
+</div>
+<div class="col-span-2 text-right font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">
+              04:18
+            </div>
+<div class="col-span-4 sm:col-span-2 flex justify-end">
+<span class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded border border-primary-container/40 bg-primary-container/15 text-primary font-mono-sm text-mono-sm">
+<span class="material-symbols-outlined text-[13px]" data-icon="check">check</span>
+                COMPLETED
+              </span>
+</div>
+</div>
+<!-- Job 2: Encoding -->
+<div class="flex flex-col gap-space-sm px-space-lg py-space-md bg-surface-container-low/40 hover:bg-surface-container-low transition-colors" id="job-encoding">
+<div class="grid grid-cols-12 gap-gutter items-center">
+<div class="col-span-6 sm:col-span-5 flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-primary animate-pulse shrink-0" data-icon="autorenew">autorenew</span>
+<div class="min-w-0">
+<p class="text-body-md font-body-md text-on-surface font-medium truncate">02_subharmonic_live_cut.mov</p>
+<p class="text-mono-sm font-mono-sm text-on-surface-variant sm:hidden">1080p · 30fps · PCM</p>
+</div>
+</div>
+<div class="hidden sm:flex sm:col-span-3 items-center gap-1.5">
+<span class="px-1.5 py-0.5 rounded border border-outline-variant bg-surface-container-lowest text-mono-sm font-mono-sm text-on-surface-variant">1080p · 30fps · PCM</span>
+</div>
+<div class="col-span-2 text-right font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">
+                12:40
+              </div>
+<div class="col-span-4 sm:col-span-2 flex justify-end">
+<button class="px-space-sm py-0.5 rounded border border-outline-variant bg-surface-container-lowest text-label-md font-label-md text-on-surface-variant hover:border-error hover:text-error transition-colors" id="cancel-job-btn" type="button">
+                  Cancel
+                </button>
+</div>
+</div>
+<!-- Progress Bar -->
+<div class="flex items-center gap-space-md pl-7">
+<div class="flex-1 h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full transition-all duration-300" id="encoding-progress-bar" style="width: 64%;"></div>
+</div>
+<div class="flex items-center gap-space-sm shrink-0 font-mono-sm text-mono-sm tabular-nums">
+<span class="text-primary">64%</span>
+<span class="text-on-surface-variant">142 fps</span>
+<span class="text-on-surface-variant">ETA 00:48</span>
+</div>
+</div>
+</div>
+<!-- Job 3: Pending -->
+<div class="grid grid-cols-12 gap-gutter items-center px-space-lg py-space-md hover:bg-surface-container-low transition-colors">
+<div class="col-span-6 sm:col-span-5 flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-on-surface-variant shrink-0" data-icon="schedule">schedule</span>
+<div class="min-w-0">
+<p class="text-body-md font-body-md text-on-surface-variant truncate">03_cobalt_halftone_clip.mp4</p>
+<p class="text-mono-sm font-mono-sm text-on-surface-variant sm:hidden">1440p · 60fps · AAC</p>
+</div>
+</div>
+<div class="hidden sm:flex sm:col-span-3 items-center gap-1.5">
+<span class="px-1.5 py-0.5 rounded border border-outline-variant bg-surface-container-lowest text-mono-sm font-mono-sm text-on-surface-variant">1440p · 60fps · AAC</span>
+</div>
+<div class="col-span-2 text-right font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">
+              06:15
+            </div>
+<div class="col-span-4 sm:col-span-2 flex justify-end">
+<span class="inline-flex items-center px-space-sm py-0.5 rounded border border-outline-variant bg-surface-container-high text-on-surface-variant font-mono-sm text-mono-sm">
+                PENDING
+              </span>
+</div>
+</div>
+</div>
+</section>
+<!-- Right Column: Encoding Settings Panel -->
+<aside class="w-full lg:w-80 xl:w-96 shrink-0 bg-surface-container-low/40 flex flex-col justify-between overflow-y-auto">
+<div class="p-space-lg flex flex-col gap-space-lg">
+<div class="flex items-center justify-between border-b border-outline-variant pb-space-sm">
+<h2 class="text-headline-sm font-headline-sm text-on-surface">Encoding Settings</h2>
+<span class="text-mono-sm font-mono-sm text-primary">PRESET: STUDIO</span>
+</div>
+<!-- Profile -->
+<div class="flex flex-col gap-space-xs">
+<label class="text-label-md font-label-md text-on-surface-variant">Profile</label>
+<div class="grid grid-cols-2 gap-space-xs">
+<button class="px-space-sm py-1.5 rounded border border-primary-container bg-primary-container/15 text-primary font-mono-sm text-mono-sm text-left flex items-center justify-between" type="button">
+<span>H.264 MP4</span>
+<span class="material-symbols-outlined text-[14px]" data-icon="check">check</span>
+</button>
+<button class="px-space-sm py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface-variant font-mono-sm text-mono-sm text-left hover:bg-surface-container-high hover:text-on-surface transition-colors" type="button">
+                HEVC MKV
+              </button>
+</div>
+</div>
+<!-- Scale / Resolution -->
+<div class="flex flex-col gap-space-xs">
+<label class="text-label-md font-label-md text-on-surface-variant" for="resolution-select">Scale / Resolution</label>
+<select class="w-full h-8 px-space-sm rounded border border-outline-variant bg-surface-container-lowest text-body-sm font-body-sm text-on-surface focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none" id="resolution-select">
+<option selected="">1920 × 1080 (Full HD)</option>
+<option>3840 × 2160 (4K UHD)</option>
+<option>2560 × 1440 (QHD)</option>
+<option>Source Native</option>
+</select>
+</div>
+<!-- Bitrate -->
+<div class="flex flex-col gap-space-xs">
+<label class="text-label-md font-label-md text-on-surface-variant" for="bitrate-select">Bitrate</label>
+<select class="w-full h-8 px-space-sm rounded border border-outline-variant bg-surface-container-lowest text-mono-sm font-mono-sm text-on-surface focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none" id="bitrate-select">
+<option selected="">18,000 kbps · VBR 2-Pass</option>
+<option>25,000 kbps · CBR</option>
+<option>12,000 kbps · VBR 1-Pass</option>
+<option>Lossless (CRF 0)</option>
+</select>
+</div>
+<!-- Audio Codec -->
+<div class="flex flex-col gap-space-xs">
+<label class="text-label-md font-label-md text-on-surface-variant" for="audio-select">Audio Codec</label>
+<select class="w-full h-8 px-space-sm rounded border border-outline-variant bg-surface-container-lowest text-mono-sm font-mono-sm text-on-surface focus:border-primary-container focus:ring-1 focus:ring-primary-container outline-none" id="audio-select">
+<option selected="">AAC · 320 kbps · 48 kHz</option>
+<option>FLAC · 24-bit · 96 kHz</option>
+<option>Opus · 192 kbps · 48 kHz</option>
+<option>Passthrough (Copy)</option>
+</select>
+</div>
+<!-- Hardware Acceleration Toggle -->
+<div class="flex items-center justify-between p-space-sm rounded border border-outline-variant bg-surface-container-lowest">
+<div class="flex flex-col">
+<span class="text-body-sm font-body-sm text-on-surface">Hardware Acceleration</span>
+<span class="text-mono-sm font-mono-sm text-on-surface-variant">NVIDIA NVENC / VA-API</span>
+</div>
+<button aria-checked="true" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-primary-container bg-primary-container transition-colors duration-150 focus:outline-none" id="hw-toggle" role="switch" type="button">
+<span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-on-primary transition duration-150 translate-x-4 mt-[1px]" id="hw-toggle-thumb"></span>
+</button>
+</div>
+<!-- Output Folder -->
+<div class="flex flex-col gap-space-xs">
+<label class="text-label-md font-label-md text-on-surface-variant">Output Folder</label>
+<div class="flex items-center gap-space-xs">
+<input class="flex-1 h-8 px-space-sm rounded border border-outline-variant bg-surface-container-lowest text-mono-sm font-mono-sm text-on-surface-variant focus:border-primary-container outline-none truncate" readonly="" type="text" value="/home/studio/Exports/V-Ampere/"/>
+<button class="h-8 w-8 shrink-0 rounded border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface flex items-center justify-center transition-colors" title="Browse Folder" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="folder_open">folder_open</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Primary Action Button -->
+<div class="p-space-lg border-t border-outline-variant bg-surface-container-lowest/50">
+<button class="w-full py-2 px-space-md rounded bg-primary-container text-on-primary font-headline-sm text-headline-sm hover:bg-primary transition-colors active:scale-[0.99] flex items-center justify-center gap-space-sm" id="queue-action-btn" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="pause">pause</span>
+<span id="queue-action-label">Pause Queue</span>
+</button>
+</div>
+</aside>
+</main>
+</div>
+<!-- BottomNavBar: Transport Bar -->
+<footer class="bg-surface-container-low/90 dark:bg-surface-container-low/90 backdrop-blur-md border-t border-outline-variant dark:border-outline-variant fixed bottom-0 left-0 w-full z-50 flex items-center justify-between px-space-lg py-space-sm gap-gutter h-16">
+<!-- Left: Album Art + Track Info -->
+<div class="flex items-center gap-space-sm min-w-0 w-48 sm:w-60 shrink-0">
+<img class="w-10 h-10 rounded object-cover border border-outline-variant shrink-0" data-alt="A minimalist blue-toned manga-style album cover illustration depicting a lone figure standing on a rain-slicked Tokyo rooftop at night, looking toward distant neon radio towers. The artwork uses deep obsidian charcoal shadows, crisp halftone ink textures, and glowing mint teal and cobalt blue highlights, matching the V-Ampere dark studio aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBwEgTEul795-mZf49IgTXLHfDb6Xt5PPURFHApZIYL9ko92JpibfTjRGEIrJlJ1bfw7p1u9sRhdjzXYXhhiUaDROvP4DK_JC-k2XfWB-T2pSltd_O5bGmlgjsLhJUmgsZf2Qsw1fzt-ks2taq3e0VNTFaWPWJ05otsZKs13Bg3-KHb849JOrXfw0Yc4q9QH3VYy5329gnSrj7_whmMkFHiCk4QpZ871niAng4Had72n3ABUpgS-YegW5D-NcwQNXY"/>
+<div class="flex flex-col min-w-0">
+<span class="text-body-md font-body-md text-on-surface truncate">Night Relay</span>
+<span class="text-label-md font-label-md text-on-surface-variant truncate">Sora Vale</span>
+</div>
+</div>
+<!-- Center: Playback Controls + Segmented Waveform -->
+<div class="flex-1 flex items-center gap-space-md max-w-2xl">
+<div class="flex items-center gap-space-xs shrink-0">
+<button class="p-1.5 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface active:scale-95 transition-all" title="Shuffle" type="button">
+<span class="material-symbols-outlined text-[17px]" data-icon="shuffle">shuffle</span>
+</button>
+<button class="p-1.5 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface active:scale-95 transition-all" title="Previous" type="button">
+<span class="material-symbols-outlined" data-icon="skip_previous">skip_previous</span>
+</button>
+<button class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center hover:bg-primary active:scale-95 transition-all" id="transport-play-btn" title="Pause" type="button">
+<span class="material-symbols-outlined" data-icon="pause" id="transport-play-icon" style="font-variation-settings: 'FILL' 1;">pause</span>
+</button>
+<button class="hidden sm:inline-flex p-1.5 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface active:scale-95 transition-all" title="Stop" type="button">
+<span class="material-symbols-outlined" data-icon="stop">stop</span>
+</button>
+<button class="p-1.5 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface active:scale-95 transition-all" title="Next" type="button">
+<span class="material-symbols-outlined" data-icon="skip_next">skip_next</span>
+</button>
+<button class="hidden sm:inline-flex p-1.5 rounded text-primary dark:text-primary hover:bg-surface-container-high active:scale-95 transition-all" title="Repeat" type="button">
+<span class="material-symbols-outlined text-[17px]" data-icon="repeat">repeat</span>
+</button>
+</div>
+<!-- Segmented Waveform Scrubber -->
+<div class="hidden md:flex flex-1 items-center gap-space-sm">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">01:42</span>
+<div class="flex-1 h-7 flex items-center gap-[2px] cursor-pointer px-1 rounded bg-surface-container-lowest/60 border border-outline-variant/60" id="waveform-container">
+<!-- Waveform bars generated by JS -->
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">03:45</span>
+</div>
+</div>
+<!-- Right: Volume & Queue -->
+<div class="flex items-center gap-space-sm shrink-0">
+<div class="hidden sm:flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px]" data-icon="volume_up">volume_up</span>
+<input class="w-20 h-1 bg-surface-container-highest rounded-lg appearance-none cursor-pointer accent-primary-container" max="100" min="0" type="range" value="78"/>
+</div>
+<button class="p-1.5 rounded text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface active:scale-95 transition-all" title="Queue" type="button">
+<span class="material-symbols-outlined" data-icon="queue_music">queue_music</span>
+</button>
+</div>
+</footer>
+<script>
+    // Generate segmented waveform bars
+    (function () {
+      const container = document.getElementById('waveform-container');
+      if (!container) return;
+      const barCount = 44;
+      const elapsedIndex = Math.floor(barCount * 0.45);
+      const heights = [30, 48, 70, 55, 85, 62, 40, 90, 75, 50, 65, 95, 80, 45, 60, 88, 72, 38, 52, 78, 92, 64, 42, 58, 84, 70, 46, 66, 90, 54, 36, 74, 82, 50, 68, 86, 60, 44, 72, 56, 40, 62, 48, 32];
+
+      for (let i = 0; i < barCount; i++) {
+        const bar = document.createElement('div');
+        const h = heights[i % heights.length];
+        bar.style.height = h + '%';
+        bar.className = 'flex-1 rounded-sm transition-colors ' + (i <= elapsedIndex ? 'bg-primary-container' : 'bg-outline-variant/50');
+        container.appendChild(bar);
+      }
+    })();
+
+    // Hardware acceleration toggle
+    const hwToggle = document.getElementById('hw-toggle');
+    const hwThumb = document.getElementById('hw-toggle-thumb');
+    if (hwToggle && hwThumb) {
+      hwToggle.addEventListener('click', () => {
+        const isChecked = hwToggle.getAttribute('aria-checked') === 'true';
+        hwToggle.setAttribute('aria-checked', String(!isChecked));
+        if (!isChecked) {
+          hwToggle.classList.remove('bg-surface-container-highest', 'border-outline-variant');
+          hwToggle.classList.add('bg-primary-container', 'border-primary-container');
+          hwThumb.classList.add('translate-x-4');
+          hwThumb.classList.remove('translate-x-0.5');
+        } else {
+          hwToggle.classList.add('bg-surface-container-highest', 'border-outline-variant');
+          hwToggle.classList.remove('bg-primary-container', 'border-primary-container');
+          hwThumb.classList.remove('translate-x-4');
+          hwThumb.classList.add('translate-x-0.5');
+        }
+      });
+    }
+
+    // Transport play/pause toggle
+    const playBtn = document.getElementById('transport-play-btn');
+    const playIcon = document.getElementById('transport-play-icon');
+    if (playBtn && playIcon) {
+      playBtn.addEventListener('click', () => {
+        const isPaused = playIcon.textContent.trim() === 'pause';
+        playIcon.textContent = isPaused ? 'play_arrow' : 'pause';
+      });
+    }
+
+    // Queue pause/resume toggle
+    const queueBtn = document.getElementById('queue-action-btn');
+    const queueLabel = document.getElementById('queue-action-label');
+    if (queueBtn && queueLabel) {
+      queueBtn.addEventListener('click', () => {
+        const isPause = queueLabel.textContent.trim() === 'Pause Queue';
+        queueLabel.textContent = isPause ? 'Resume Queue' : 'Pause Queue';
+      });
+    }
+  </script>
+</body></html>

@@ -1,0 +1,41 @@
+<!doctype html><meta charset=utf-8>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1016;color:#edf5f4;font:16px system-ui;display:grid;grid-template:44px 1fr 100px / 195px 1fr;height:100vh}header,footer,.row{display:flex;align-items:center;justify-content:space-between}
+header,footer{grid-column:span 2;padding:0 24px;border-bottom:1px solid #333940}aside,footer{background:#191c22}aside{padding:24px 12px;border-right:1px solid #343842}
+main{padding:22px 6%;background:radial-gradient(ellipse at 80% 0%,#122d30,transparent 54%)}
+b,.on{color:#54daca}aside div{padding:14px;border-radius:5px;margin-bottom:8px}
+.on{background:#242a30;outline:1px solid #38434a}
+small,p{color:#9dabbb}small,code{font:14px monospace}h1{font-size:30px;letter-spacing:-1px}h2{font-size:20px}
+section{border-bottom:1px solid #30393f;padding:15px 0}button,select{font:inherit;background:#1b2026;border:1px solid #3b464f;color:inherit;padding:10px 18px;border-radius:6px}
+.primary{background:#54daca;color:#071616;font-weight:600}label{display:grid;gap:10px;font-size:14px;color:#bbccd5;flex:1}
+.row{gap:24px}.slider{text-align:center;width:68px;font:15px monospace}
+.track{position:relative;margin:24px auto;width:6px;height:224px;background:#39434e;border-radius:8px}
+.track i{position:absolute;width:100%;bottom:0;background:#54daca;border-radius:8px}
+.track i:before{content:"";background:#e7ffff;width:18px;height:18px;position:absolute;left:-6px;top:-8px;border-radius:50%}
+footer{border-top:1px solid #353b43}footer div{text-align:center;line-height:1.8}
+</style>
+<header><strong><b>∨</b>　V-Ampere　 <small id="path"></small></strong><span>▥　 ⇄　 ◐　 ⌖　 │　 —　 □　 ×</span></header>
+<aside><div><b>∨</b>　V-Ampere</div><div>♫　Library</div><div>▣　Theater</div><div id="eq">▥　Effects</div><div id="cv">⇄　Convert</div></aside>
+<main></main>
+<footer><span>Night Relay<br><small>Sora Vale</small></span><div>⤨　　 ◀◀　　 <b>❚❚</b>　　 ■　　 ▶▶　　 ↻<br><small>01:38　<b>▂▃▅▆▁▃▇▅▃▃▆▃▃▂▁▆▅▃▁▅▃</b>▁▃▂▃▅▆▁▃▇▅▃▃▆▃▃▂▁▆▅▃▁▅▃▁▃▂▁▆▅▃▁▅▃▁▃▂　04:12</small></div><span>◁　 <b>━━━━</b>━　76%　☰</span></footer>
+<script>
+const audio=location.hash==='#effects';
+document.querySelector(audio?'#eq':'#cv').className='on';
+document.querySelector('#path').textContent=audio?'/ Effects':'/ Convert';
+const field=(name,value)=>'<label>'+name+'<select><option>'+value+'</option></select></label>';
+document.querySelector('main').innerHTML=audio?
+`<h1>Effects</h1><section><b>Audio</b>　　 Video　　 Synchronization</section>
+<section class=row><h2>Equalizer　 <b>● On</b></h2><div><button>Studio lift　　 ▾</button>　<button>Reset</button></div></section>
+<section class=row>${['Preamp','60','170','310','600','1k','3k','6k','12k','14k','16k'].map((f,i)=>{let v=[-2,4,3,1,-2,-3,0,2,4,3,1][i];return '<div class="slider"><b>'+(v>0?'+':'')+v+' dB</b><div class="track"><i style="height:'+(50+v*4)+'%"></i></div>'+f+'</div>'}).join('')}</section>
+<section class=row><span>Band 06　 <b>1 kHz</b>　　 Q　1.40</span><small>±12 dB</small></section>
+<section>Compressor　　 <small>Off</small>　　　　　　　　 Spatializer　　 <small>Off</small></section>`:
+`<div class=row><h1>Convert & export</h1><button>＋ Add files</button></div>
+<section class=row><b>Source queue　 2</b><small>Duration　　 Size　　 </small></section>
+<section class=row><span>▣　Night Express.mkv</span><code>01:54:08　　 9.7 GB　 ×</code></section>
+<section class=row><span>▣　Platform Four.mov</span><code>00:07:18　　 1.2 GB　 ×</code></section>
+<h2>Output profile</h2>
+<section class=row>${field('Container','MP4')+field('Video codec','H.264')+field('Audio codec','AAC · 192 kb/s')}</section>
+<section class=row>${field('Resolution','1920 × 1080')+field('Video bitrate','8 Mb/s')+field('Encoder','Automatic')}</section>
+<section class=row><div><small>Destination</small><p>~/Vídeos/Exports/</p></div><button>Choose folder</button></section>
+<section class=row><small>2 files ready</small><button class=primary>Start conversion</button></section>`;
+</script>
