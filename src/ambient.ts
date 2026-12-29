@@ -5,7 +5,7 @@ const perimeter = 4 * segments;
 
 // Skip encoded cinema bars only when opposite edges are both near-black.
 // A completely dark frame still projects black.
-export function sample(width: number, height: number, rgba: Uint8Array) {
+export function sample(width: number, height: number, rgba: Uint8Array, colors = new Float32Array(perimeter * 3)) {
   function border(vertical:boolean) {
     const size = vertical ? width : height;
     const step = Math.max(1,Math.floor(size/180));
@@ -21,7 +21,7 @@ export function sample(width: number, height: number, rgba: Uint8Array) {
     return 0;
   }
   const left=border(true), top=border(false);
-  const colors = new Float32Array(perimeter * 3);
+  colors.fill(0);
   for (let i = 0; i < perimeter; i++) {
     const side = Math.floor(i / segments);
     for (let j = 0; j < 8; j++) {
@@ -36,23 +36,42 @@ export function sample(width: number, height: number, rgba: Uint8Array) {
   return colors;
 }
 
-export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElement) {
+export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElement, heading:HTMLElement,
+  updateInk:(element:HTMLElement,r:number,g:number,b:number)=>void) {
   surface.width = cols;
   surface.height = rows;
   const ctx = surface.getContext('2d')!;
   const image = ctx.createImageData(cols, rows);
   const indices = new Uint16Array(cols * rows);
+  const neighbors = new Uint16Array(cols * rows);
+  const weights = new Float32Array(cols * rows);
+  // Three buffers cover current, previous and older samples without per-frame allocations.
+  const history = Array.from({length:3}, () => new Float32Array(perimeter * 3));
+  let cursor = 0;
   const gain = new Float32Array(cols * rows);
   let previous: Float32Array | undefined, older: Float32Array | undefined;
   let next = 0, last = 0;
 
+  // Sample the actual video where it overlaps the title, the halo elsewhere.
+  const points: {frame:number; halo:number}[]=[];
+  let latest:Uint8Array|undefined;
   const mixed = new Float32Array(perimeter * 3);
   function project() {
     for (let i = 0; i < indices.length; i++) {
-      for (let c = 0; c < 3; c++) image.data[4*i+c] = mixed[indices[i]+c] * gain[i];
+      for (let c = 0; c < 3; c++) {
+        const a = mixed[indices[i]+c], b = mixed[neighbors[i]+c];
+        image.data[4*i+c] = (a + (b-a)*weights[i]) * gain[i];
+      }
       image.data[4*i+3] = 255;
     }
-    if (previous) ctx.putImageData(image, 0, 0);
+    if (!previous || !latest) return;
+    ctx.putImageData(image, 0, 0);
+    if (!points.length) return;
+    const rgb=[0,0,0];
+    for (const {frame,halo} of points) {
+      for (let c=0;c<3;c++) rgb[c]+=frame>=0 ? latest[frame+c] : image.data[halo+c];
+    }
+    updateInk(heading,rgb[0]/points.length,rgb[1]/points.length,rgb[2]/points.length);
   }
 
   function resize() {
@@ -65,6 +84,19 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
     const cy = visible ? box.top + box.height/2 - area.top : area.height/2;
     const w = scale ? video.width*scale/2 : area.width*.35;
     const h = scale ? video.height*scale/2 : area.height*.35;
+    points.length=0;
+    const title=heading.querySelector('h1')!.getBoundingClientRect();
+    if (title.width) {
+      for (let i=0;i<24;i++) {
+        const px=title.left-area.left+title.width*(i%8+.5)/8;
+        const py=title.top-area.top+title.height*(Math.floor(i/8)+.5)/3;
+        const u=(px-cx+w)/(2*w), v=(py-cy+h)/(2*h);
+        const frame=u>=0 && u<1 && v>=0 && v<1
+          ? 4*(Math.floor(v*video.height)*video.width+Math.floor(u*video.width)) : -1;
+        const halo=4*(Math.floor(py*rows/area.height)*cols+Math.floor(px*cols/area.width));
+        points.push({frame,halo});
+      }
+    }
     for (let i = 0; i < indices.length; i++) {
       const x = ((i%cols+.5)*area.width/cols-cx)/w;
       const y = ((Math.floor(i/cols)+.5)*area.height/rows-cy)/h;
@@ -72,7 +104,15 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
       const side = vertical ? (x < 0 ? 0 : 1) : (y < 0 ? 2 : 3);
       const radius = Math.max(Math.abs(x), Math.abs(y), .001);
       const u = ((vertical ? y : x)/radius + 1)/2;
-      indices[i] = 3*(side*segments + Math.min(segments-1, Math.floor(u*segments)));
+      // Interpolate through the shared corner into the adjacent strip. The
+      // vertical strips run top to bottom, horizontal ones left to right.
+      const position = Math.max(0,Math.min(1,u))*segments - .5;
+      const start = Math.floor(position);
+      const corner = (vertical ? (y < 0 ? 2 : 3) : (x < 0 ? 0 : 1))*segments
+        + (side % 2 ? segments-1 : 0);
+      indices[i] = 3*(start < 0 ? corner : side*segments + start);
+      neighbors[i] = 3*(start+1 >= segments ? corner : side*segments + start+1);
+      weights[i] = position - start;
       // Spread, mask start and curve follow the measured Brave profile in docs/lighting.
       const falloff = Math.min(1, Math.max(0, ((radius-1)/1.748-.15)/.85));
       gain[i] = 1 - .8 * falloff ** (5/7);
@@ -82,15 +122,18 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
   const observer = new ResizeObserver(resize);
   observer.observe(surface);
   observer.observe(video);
+  observer.observe(heading.querySelector('h1')!);
   return {
     frame(rgba: Uint8Array, resized: boolean) {
       const now = performance.now();
-      if (resized) resize();
+      if (resized) { latest = undefined; resize(); }
       if (!resized && now < next) return;
       // Preserve fractional frame time at 50/60 fps without catching up after a pause.
       const interval = 1000 / 30;
       next = now - next >= interval ? now + interval : next + interval;
-      const current = sample(video.width, video.height, rgba);
+      latest=rgba;
+      const current = sample(video.width, video.height, rgba, history[cursor]);
+      cursor = (cursor+1)%history.length;
       if (now - last > 100) previous = older = undefined;
       last = now;
       previous ??= current;
@@ -104,6 +147,7 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
     reset() {
       previous = older = undefined;
       next = 0;
+      latest=undefined;
       ctx.clearRect(0, 0, cols, rows);
     },
     dispose() { observer.disconnect(); },

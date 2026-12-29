@@ -128,10 +128,17 @@ A hot-swappable theme engine controlling color tokens, glass refraction, typogra
 - [x] Before Phase 4, run audio and video playback tests. [Phase 3 results and limits](docs/lighting/README.md#verificación-de-la-fase-3)
 
 ### Phase 4: Theme Pack, Haptics, Shimmer Loaders & Polish
-- [ ] Implement the 5 distinct themes with `ImageGen` assets.
+- [x] Implement the 5 distinct themes with `ImageGen` assets.
+- [x] Mejorar el reproductor en pantalla normal de reproduccion (no completa), el ocultar el titulo del contenido y el reproductor debe captar dynamic lightning, debe ser el reproductor inferior practicamente parte del dynamic lightning, a la vez que podemos cambiar el diseño al estilo Apple Music (ver carpeta referencias/)
+- [x] Para el apartado de albums, como se mencionaba, al igual que apple music, al abrir el album, debera mostrarse toda esa seccion tomando los colores fuertes de la portada para ambientar esa seccion del album, debe aplicar a todos los temas, fuentes adaptativas y aplicar a temas claro y oscuro
+- [x] hacer que el tema global sea adaptativo en funcion al sistema del usuario
+- [ ] Mejorar rasgos generales de dynamic Lightning para que agarre bien los colores en base a los frames en 360 grados (usar el navegador de brave como indica el inicio del documento y probar con videos diferentes para tomar bien referencias.)
 - [ ] Add AI shimmer loaders, UI haptic sound effects, boot intro animation, and full VLC keyboard shortcuts.
+- [x] Mejorar las animaciones globales en general e interaccion con clics del usuario
+- [x] asegurarse que el dynamic lightning tomen TODA la app al reproducir contenido aplicando los colores en funcion del contenido a todo el sistema.
 - [ ] Performance profiling (RAM/CPU optimization on CachyOS) and final push to `V1`.
-- [ ] La app debe ya funcionar al 100%, poder estar ya instalada como una app para no desplegarla con comando "npm start", debe aparecer 100% funcional en el panel de aplicaciones de cachyOS.
+- [ ] La app debe ya funcionar al 100%, poder estar ya instalada como una app para no desplegarla con comando "npm start", debe aparecer 100% funcional en el panel de aplicaciones de cachyOS. Entonces es necesario desde git el poder instalarla con un comando facil en otro PC con cachyOS.
+- [x] Test de audio y video. [Pruebas, mediciones y límites](docs/phase4-vision.md)
 
 ### Phase 5: The Future *(Optional — depends on completion of all previous development phases)*
 - [ ] Make the app available for image visualization.

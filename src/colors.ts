@@ -27,3 +27,11 @@ export function palette(pixels?:Uint8Array|null) {
   const accent = second ? hex(second[0],second[1],second[2]) : tone(base,.42);
   return [base,accent,tone(base,-.55),tone(accent,.2)];
 }
+
+// Hysteresis prevents neighboring frames around mid-gray from flipping the text.
+export function titleInk(title:HTMLElement, r:number, g:number, b:number) {
+  const linear = (v:number) => v<=10 ? v/3294.6 : ((v/255+.055)/1.055)**2.4;
+  const y=.2126*linear(r)+.7152*linear(g)+.0722*linear(b);
+  const ink=y>(title.dataset.ink==='dark' ? .17 : .205) ? 'dark' : 'light';
+  if (title.dataset.ink!==ink) title.dataset.ink=ink;
+}

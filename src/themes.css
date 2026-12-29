@@ -2,8 +2,8 @@
 .app { --surface: #151c24; --surface-raised: #202b35; --text: #edf5f4; color: var(--text); }
 .app.light { color-scheme: light; --text: #152431; --muted: #455967; --line: #a7b7bd; --accent: #005852; --surface: #edf4f4; --surface-raised: #ffffff; --panel: rgb(239 247 247 / calc(.98 - var(--glass) * .12)); --chrome: rgb(231 241 241 / calc(.98 - var(--glass) * .12)); background: rgb(226 237 239 / .94); }
 .app.light.lit { --muted: #304852; --panel: rgb(239 247 247 / .88); --chrome: rgb(231 241 241 / .9); }
-.app.light.lit .ambient { opacity: .38; }
-.app.light :is(.library-view, .theater-heading, .queue-panel) { background: rgb(239 247 247 / .88); }
+.app.light.lit:not(.audio-lit) .ambient { opacity: .68; }
+.app.light :is(.library-view, .queue-panel) { background: rgb(239 247 247 / .88); }
 .app.light .popover { background: var(--surface); color: var(--text); }
 .app.light :is(.titlebar-path span:last-child, .search input, .empty strong) { color: var(--text); }
 .app.light :is(.icon-button:not(:disabled):hover, .sidebar button:hover) { color: #102c31; background: #173d4617; }

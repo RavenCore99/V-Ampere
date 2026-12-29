@@ -126,9 +126,9 @@ h1 { font-size: clamp(22px, 2.8vw, 34px); line-height: 1.1; letter-spacing: -.04
 .audio-stage { position: relative; container-type: size; }
 .audio-stage > .artwork { width: min(64cqw, 74cqh, 440px); aspect-ratio: 1; border: var(--edge); }
 .is-fullscreen { border: 0; border-radius: 0; }
-.is-fullscreen:has(.show-theater) { grid-template-rows: minmax(0, 1fr) auto; }
+.is-fullscreen:has(.show-theater) { grid-template-rows: minmax(0, 1fr); }
 .is-fullscreen:has(.show-theater) .workspace { grid-template-columns: minmax(0, 1fr); }
-.is-fullscreen:has(.show-theater) :is(.sidebar, .titlebar, .theater-heading) { display: none; }
+.is-fullscreen:has(.show-theater) :is(.sidebar, .titlebar) { display: none; }
 .is-fullscreen:has(.show-theater) .queue-panel { position: absolute; z-index: 2; inset: 0 0 0 auto; width: min(264px, 85%); }
 .is-fullscreen:has(.show-theater) .theater-view { padding: 0; }
 .is-fullscreen:has(.show-theater) .media-stage { border: 0; border-radius: 0; }
@@ -242,10 +242,6 @@ h1 { font-size: clamp(22px, 2.8vw, 34px); line-height: 1.1; letter-spacing: -.04
   .icon-button, .sidebar button, .text-button { transition: color 100ms ease, background-color 100ms ease; }
 }
 
-/* Frosted artwork remains inside the window on compositors without desktop blur. */
-#root {
-  background: linear-gradient(90deg, #0b1017a8, #0c1016db), url('../assets/brand/cover.png') left center / cover;
-}
 .app { --blur: blur(calc(var(--glass) * 26px)); }
 @media (prefers-reduced-motion: no-preference) {
   .wordmark img { animation: appear .32s ease-out; }
@@ -289,12 +285,12 @@ h1 { font-size: clamp(22px, 2.8vw, 34px); line-height: 1.1; letter-spacing: -.04
   .library-heading h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
 
-.ambient { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; opacity: 0; filter: blur(clamp(8px, 1.5vw, 28px)); transform: scale(1.04); }
-.lit .ambient { opacity: .56; }
+.ambient { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; opacity: 0; filter: blur(clamp(10px, 1.65vw, 32px)) saturate(1.36); transform: scale(1.04); }
+.lit .ambient { opacity: .84; }
 .lit { --muted: #d2dce3; --chrome: rgb(9 14 27 / calc(.88 - var(--glass) * .12)); --panel: rgb(13 13 36 / calc(.88 - var(--glass) * .12)); }
-.lit .video-stage { background: transparent; }
-.lit .library-view, .lit .theater-heading, .lit .queue-panel { background: rgb(9 12 26 / .77); }
-.lit .theater-heading { padding-inline: 12px; border-radius: 8px; }
+.lit .video-stage { background: transparent; border: 0; }
+.lit .library-view, .lit .queue-panel { background: rgb(9 12 26 / .77); }
+
 .library-header > .artwork { flex: none; width: clamp(48px, 10vh, 96px); aspect-ratio: 1; }
 .library-header > .artwork img { object-fit: contain; }
 .library-header > .artwork + .library-heading { flex: 1; }

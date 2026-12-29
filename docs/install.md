@@ -13,3 +13,9 @@ Launch **V-Ampere** from your desktop menu or run `~/.local/bin/v-ampere`. You c
 Releases live under `~/.local/share/v-ampere/releases`. The `current` symlink changes after a successful build. For rollback, point it to a previous release's `source` directory. Remove obsolete releases when you no longer need them. Each includes its own dependencies.
 
 To uninstall, remove the launcher, `~/.local/share/applications/v-ampere.desktop`, and the V-Ampere release directory. Adjust these paths if you set `XDG_DATA_HOME`, `XDG_BIN_HOME` or `V_AMPERE_DATA_HOME`. Library folder preferences and cached covers remain under the Electron user data directory. Removing a watched folder in the app never deletes the original media.
+
+## Install an existing checkout
+
+With dependencies already installed in the checkout, run `bash install.sh --local`. This builds the working tree and copies the renderer, playback helper, Electron runtime and file watcher into a new user release. The launcher keeps working when the original checkout is unmounted. Run the same command again to install later local changes.
+
+Verify the entry with `desktop-file-validate ~/.local/share/applications/v-ampere.desktop` and launch it with `gtk-launch v-ampere` on a standard XDG desktop.

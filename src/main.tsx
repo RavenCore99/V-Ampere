@@ -1,22 +1,27 @@
+import { titleInk } from './colors';
 import { ambientLight } from './ambient';
 import {
   Sun, Moon, SlidersVertical, FileOutput, AudioLines, ChevronDown, ChevronUp, Clapperboard, Disc3, Film, FolderOpen, FolderPlus,
   Layers, ListMusic, Maximize, Maximize2, Minimize, Minus, Music2,
-  Pause, PictureInPicture2, Pin, Play, Plus, Repeat, Repeat1, Search, Shuffle,
+  Pause, PictureInPicture2, Pin, Play, Plus, Repeat, Repeat1, Search, Settings2, Shuffle,
   SkipBack, SkipForward, Square, SquareMinus, Volume2, VolumeX, X,
 } from 'lucide-react';
-import { type ComponentProps, type CSSProperties, type DragEvent, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, type CSSProperties, type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import cover from '../assets/brand/cover.png';
 import logo from '../assets/brand/logo.png';
 import { basename, desktop, initialPlayback, type Library, type MediaItem, time } from './desktop';
 import { usePages } from './pages';
+import { skins, skinWallpaper, useAlbumColors, useAppearance, type ColorMode, type PlayerLayout, type Skin } from './appearance';
+import { FeedbackSettings } from './feedback';
+import { usePlaybackShortcuts } from './shortcuts';
 import {AudioLight} from './AudioLight';
 import {Equalizer} from './Equalizer';
 import {Export} from './Export';
 import './style.css';
 import './themes.css';
 import './phase3.css';
+import './appearance.css';
 
 type View = 'tracks' | 'albums' | 'videos' | 'theater';
 type Loop = 'off' | 'all' | 'one';
@@ -43,6 +48,8 @@ function Empty({ icon: Icon, title, children }: { icon: typeof Music2; title: st
   return <div className="empty"><span className="empty-icon"><Icon size={22} /></span><strong>{title}</strong>{children}</div>;
 }
 
+const albumKey = (item: MediaItem) => JSON.stringify([item.album, item.artist]);
+
 function App() {
   const [library, setLibrary] = useState<Library>({ items: [], folders: [], scanning: false });
   const [playback, setPlayback] = useState(initialPlayback);
@@ -51,18 +58,16 @@ function App() {
   const [album, setAlbum] = useState<string | null>(null);
   const [queue, setQueue] = useState<string[]>([]);
   const [showQueue, setShowQueue] = useState(false);
-  const [panel, setPanel] = useState<'glass' | 'folders' | 'eq' | 'export' | null>(null);
+  const [panel, setPanel] = useState<'glass' | 'folders' | 'eq' | 'export' | 'settings' | null>(null);
   const [sidebar,setSidebar] = useState(false);
-  const [lightMode,setLightMode] = useState(()=>localStorage.getItem('amp-theme')==='light');
-  function toggleTheme() {
-    localStorage.setItem('amp-theme',lightMode?'dark':'light');
-    setLightMode(!lightMode);
-  }
+  const appearance = useAppearance();
+  const { skin, mode, layout, hideTitle, lightMode } = appearance;
   const [glass, setGlass] = useState(() => Number(localStorage.getItem('amp-glass') ?? '45'));
   const [shuffle, setShuffle] = useState(false);
   const [loop, setLoop] = useState<Loop>('off');
   const [dragging, setDragging] = useState(false);
   const [scrubbing, setScrubbing] = useState<number | null>(null);
+  const heading = useRef<HTMLDivElement>(null);
   const ambient = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -71,7 +76,7 @@ function App() {
 
   useEffect(() => {
     if (!desktop) return;
-    const light = ambientLight(ambient.current!, canvas.current!);
+    const light = ambientLight(ambient.current!, canvas.current!, heading.current!, titleInk);
     let path = '';
     const listeners = [
       light.dispose,
@@ -100,19 +105,21 @@ function App() {
     return () => listeners.forEach(dispose => dispose());
   }, []);
 
-  const active = library.items.find(item => item.path === playback.path);
+  // Playback position updates should not rebuild the library indexes.
+  const byPath = useMemo(() => new Map(library.items.map(item => [item.path, item])), [library.items]);
+  const active = byPath.get(playback.path);
   const activeTitle = active?.title || (playback.path ? basename(playback.path) : 'Sin reproducción');
   const isVideo = active?.kind === 'video';
   const showTheater = view === 'theater';
   const normalizedQuery = query.trim().toLocaleLowerCase();
-  const filtered = library.items.filter(item =>
-    [item.title, item.artist, item.album, item.codec, basename(item.path)].join(' ').toLocaleLowerCase().includes(normalizedQuery));
-  const tracks = filtered.filter(item => item.kind === 'audio');
-  const videos = filtered.filter(item => item.kind === 'video');
-  const albumKey = (item: MediaItem) => JSON.stringify([item.album, item.artist]);
-  const albums = Map.groupBy(tracks.filter(item => item.album), albumKey);
+  const {tracks, videos, albums} = useMemo(() => {
+    const filtered = normalizedQuery ? library.items.filter(item =>
+      [item.title, item.artist, item.album, item.codec, basename(item.path)].join(' ').toLocaleLowerCase().includes(normalizedQuery)) : library.items;
+    const tracks = filtered.filter(item => item.kind === 'audio');
+    const videos = filtered.filter(item => item.kind === 'video');
+    return {tracks, videos, albums: Map.groupBy(tracks.filter(item => item.album), albumKey)};
+  }, [library.items, normalizedQuery]);
   const items = view === 'videos' ? videos : view === 'albums' ? albums.get(album ?? '') ?? [] : tracks;
-  const byPath = new Map(library.items.map(item => [item.path, item]));
   const availableQueue = queue.length ? queue : playback.path ? [playback.path] : [];
   const currentIndex = availableQueue.indexOf(playback.path);
 
@@ -181,50 +188,27 @@ function App() {
     desktop?.control('seek', Math.max(0, Math.min(playback.duration, position)));
   }
 
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      const target = event.target;
-      const key = event.key.toLowerCase();
-      if (key === 'escape') {
-        if (panel) setPanel(null);
-        else if (playback.fullscreen) desktop?.action('fullscreen');
-        else if (showQueue) setShowQueue(false);
-        return;
-      }
-      if (panel==='eq' || panel==='export') {
-        if ((event.ctrlKey || event.metaKey) && key==='r') event.preventDefault();
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && key === 'r') {
-        event.preventDefault();
-        if (innerHeight>395) setPanel('export');
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && key === 'o') {
-        event.preventDefault();
-        desktop?.open(event.shiftKey);
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && key === 'f') {
-        event.preventDefault();
-        if (showTheater) setView('tracks');
-        requestAnimationFrame(() => search.current?.focus());
-        return;
-      }
-      if (event.altKey || event.ctrlKey || event.metaKey ||
-        (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable))) return;
-      switch (key) {
-        case ' ': event.preventDefault(); if (!event.repeat) toggle(); break;
-        case 'f': if (!event.repeat) desktop?.action('fullscreen'); break;
-        case 'm': if (!event.repeat) desktop?.control('mute'); break;
-        case 'arrowleft': event.preventDefault(); seek(playback.position - 5); break;
-        case 'arrowright': event.preventDefault(); seek(playback.position + 5); break;
-        case 'arrowup': event.preventDefault(); desktop?.control('volume', Math.min(100, playback.volume + 5)); break;
-        case 'arrowdown': event.preventDefault(); desktop?.control('volume', Math.max(0, playback.volume - 5)); break;
-      }
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+  const toggleQueue = () => setShowQueue(!showQueue);
+  const toggleShuffle = () => setShuffle(!shuffle);
+  const cycleLoop = () => setLoop(loop === 'off' ? 'all' : loop === 'all' ? 'one' : 'off');
+  usePlaybackShortcuts({
+    toggleQueue, toggleShuffle, cycleLoop,
+    openEqualizer: () => { if (innerHeight > 395) setPanel('eq'); },
+    panel,
+    fullscreen: playback.fullscreen,
+    showQueue,
+    position: playback.position,
+    volume: playback.volume,
+    closePanel: () => setPanel(null),
+    closeQueue: () => setShowQueue(false),
+    openExport: () => { if (innerHeight > 395) setPanel('export'); },
+    focusSearch: () => {
+      if (showTheater) setView('tracks');
+      requestAnimationFrame(() => search.current?.focus());
+    },
+    toggle,
+    seek,
+    advance,
   });
 
   function onDrop(event: DragEvent) {
@@ -252,7 +236,8 @@ function App() {
   const count = view === 'albums' && album === null ? albums.size : items.length;
   const pages = usePages(count, JSON.stringify([view,album,query]), view==='videos'||(view==='albums' && !album)?'grid':'tracks');
   const queuePages = usePages(availableQueue.length, String(showQueue), 'queue');
-  const countLabel = view === 'albums' && album === null ? 'álbumes' : view === 'videos' ? 'videos' : 'pistas';
+  const countLabel = view === 'albums' && album === null ? (count === 1 ? 'álbum' : 'álbumes')
+    : view === 'videos' ? (count === 1 ? 'video' : 'videos') : (count === 1 ? 'pista' : 'pistas');
   const position = scrubbing ?? playback.position;
   const displayDuration = playback.duration || active?.duration || 0;
   function pointerTime(event: React.PointerEvent<HTMLInputElement>) {
@@ -262,13 +247,23 @@ function App() {
   }
   const RepeatIcon = loop === 'one' ? Repeat1 : Repeat;
   const VolumeIcon = playback.muted || !playback.volume ? VolumeX : Volume2;
-  const selectedAlbum = album && view === 'albums' ? library.items.filter(item => albumKey(item) === album) : [];
+  const selectedAlbum = useMemo(() => album && view === 'albums'
+    ? library.items.filter(item => item.kind === 'audio' && albumKey(item) === album) : [], [library.items, album, view]);
   const portrait = selectedAlbum.find(item => item.art) ?? selectedAlbum[0];
+  const albumColors = useAlbumColors(portrait);
   const title = album && view === 'albums' ? portrait?.album ?? 'Álbumes' : views[view].label;
 
   const lit = playback.path && !playback.error && !playback.ended;
-  return <div className={`app ${lightMode?'light':''} ${lit ? (isVideo?'lit':'lit audio-lit') : ''} ${playback.fullscreen ? 'is-fullscreen' : ''} ${showQueue ? 'queue-open' : ''}`}
-    style={{ '--glass': glass / 100 } as CSSProperties}
+  return <div data-skin={skin} data-player={layout} data-color-mode={mode}
+    className={`app ${hideTitle && !playback.fullscreen && playback.path ? 'hide-playback-title' : ''} ${lightMode?'light':''} ${lit ? (isVideo?'lit':'lit audio-lit') : ''} ${playback.fullscreen ? 'is-fullscreen' : ''} ${showQueue ? 'queue-open' : ''}`}
+    style={{ '--glass': glass / 100, '--skin-wallpaper': skinWallpaper(skin) } as CSSProperties}
+    onKeyDownCapture={event=>{
+      if (event.key==='Tab' || event.key.startsWith('Arrow')) event.currentTarget.dataset.keyboard='true';
+    }}
+    onPointerMove={event=>{
+      if (event.currentTarget.dataset.keyboard) delete event.currentTarget.dataset.keyboard;
+    }}
+    onPointerDown={event=>{delete event.currentTarget.dataset.keyboard}}
     onDragEnter={event => {
       if (!event.dataTransfer.types.includes('Files')) return;
       if (++dragDepth.current === 1) setDragging(true);
@@ -282,10 +277,11 @@ function App() {
       <div className="window-actions" onDoubleClick={event => event.stopPropagation()}>
         <IconButton className="icon-button studio-action" label="Ecualizador" onClick={()=>setPanel('eq')}><SlidersVertical size={15}/></IconButton>
         <IconButton className="icon-button studio-action" label="Convertir" title="Convertir (Ctrl+R)" onClick={()=>setPanel('export')}><FileOutput size={15}/></IconButton>
-        <IconButton label={lightMode?'Modo oscuro':'Modo claro'} onClick={toggleTheme}>{lightMode?<Moon size={16}/>:<Sun size={16}/>}</IconButton>
+        <IconButton label={lightMode?'Modo oscuro':'Modo claro'} onClick={() => appearance.setMode(lightMode ? 'dark' : 'light')}>{lightMode?<Moon size={16}/>:<Sun size={16}/>}</IconButton>
         <IconButton label="Ajustar cristal" aria-pressed={panel === 'glass'} onClick={() => setPanel(panel === 'glass' ? null : 'glass')}><Layers size={15} /></IconButton>
         <IconButton label="Siempre encima" aria-pressed={playback.pinned} onClick={() => desktop?.action('pin')}><Pin size={15} /></IconButton>
         <IconButton label="Modo compacto" onClick={() => desktop?.action('mini')}><PictureInPicture2 size={16} /></IconButton>
+        <IconButton label="Ajustes" aria-expanded={panel === 'settings'} onClick={() => setPanel(panel === 'settings' ? null : 'settings')}><Settings2 size={16} /></IconButton>
         <span className="chrome-divider" />
         <IconButton label="Minimizar" onClick={() => desktop?.action('minimize')}><Minus size={16} /></IconButton>
         <IconButton label={playback.maximized ? 'Restaurar' : 'Maximizar'} onClick={() => desktop?.action('maximize')}>{playback.maximized ? <SquareMinus size={14} /> : <Square size={13} />}</IconButton>
@@ -297,6 +293,34 @@ function App() {
       <div className="popover-heading"><strong>Translucidez</strong><output>{glass} %</output></div>
       <Slider label="Translucidez" min={0} max={100} value={glass} fill={glass} onChange={e => changeGlass(+e.target.value)} />
       <div className="range-labels"><span>Mate</span><span>Cristal</span></div>
+    </section>}
+
+    {panel === 'settings' && <section className="popover appearance-panel" aria-label="Ajustes">
+      <div className="popover-heading"><h2>Ajustes</h2><IconButton label="Cerrar ajustes" onClick={() => setPanel(null)}><X size={16} /></IconButton></div>
+      <label className="setting-row">Modo de color
+        <select value={mode} onChange={event => appearance.setMode(event.target.value as ColorMode)}>
+          <option value="system">Seguir al sistema</option>
+          <option value="dark">Oscuro</option>
+          <option value="light">Claro</option>
+        </select>
+      </label>
+      <fieldset className="skin-selector">
+        <legend>Tema visual</legend>
+        {(Object.keys(skins) as Skin[]).map(id => <label key={id} style={{ '--wallpaper': skinWallpaper(id) } as CSSProperties}>
+          <input type="radio" name="skin" value={id} checked={id === skin} onChange={() => appearance.setSkin(id)} />
+          <span>{skins[id]}</span>
+        </label>)}
+      </fieldset>
+      <label className="setting-row">Diseño del reproductor
+        <select value={layout} onChange={event => appearance.setLayout(event.target.value as PlayerLayout)}>
+          <option value="classic">Clásico</option>
+          <option value="music">Inspirado en Apple Music</option>
+        </select>
+      </label>
+      <label className="setting-row">Ocultar título sobre el contenido
+        <input type="checkbox" checked={hideTitle} onChange={event => appearance.setHideTitle(event.target.checked)} />
+      </label>
+      <FeedbackSettings />
     </section>}
 
     <div className={`workspace ${sidebar?'sidebar-open':''} ${showTheater ? 'show-theater' : ''}`}>
@@ -313,7 +337,7 @@ function App() {
         </div>
         <div className="sidebar-bottom">
           <button className="sidebar-action" title="Gestionar carpetas" aria-expanded={panel === 'folders'} onClick={() => setPanel(panel === 'folders' ? null : 'folders')}><FolderOpen size={16} /><span>Carpetas</span><ChevronUp size={14} className="folder-chevron" /></button>
-          <div className="library-status" role="status"><span className={library.scanning ? 'status-light scanning' : 'status-light'} />{library.scanning ? 'Indexando…' : desktop ? 'Biblioteca local' : 'Vista web'}</div>
+          <div className={`library-status ${library.scanning ? 'shimmer' : ''}`} role="status"><span className={library.scanning ? 'status-light scanning' : 'status-light'} />{library.scanning ? 'Indexando…' : desktop ? 'Biblioteca local' : 'Vista web'}</div>
         </div>
       </aside>
 
@@ -323,12 +347,13 @@ function App() {
         <button className="text-button secondary" onClick={() => desktop?.open(true)}><FolderPlus size={16} />Añadir carpeta</button>
       </section>}
 
-      <main className="library-view" hidden={showTheater}>
+      <main className={`library-view ${portrait ? 'album-view' : ''}`} style={albumColors} hidden={showTheater}>
         <div className="library-header">
           {portrait && <Artwork item={portrait} />}
           <div className="library-heading">
             {album && view === 'albums' && <button className="back-link" onClick={() => setAlbum(null)}>‹ Álbumes</button>}
             <h1>{title}</h1>
+            {portrait?.artist && <span className="album-artist">{portrait.artist}</span>}
             <span className="collection-count">{count} {countLabel}</span>
           </div>
           <label className="search">
@@ -337,7 +362,10 @@ function App() {
           </label>
         </div>
 
-        {!library.items.length && !query && view === 'tracks' && <section className="import-banner">
+        {!library.items.length && library.scanning && <div className="scan-skeleton" role="status" aria-label="Indexando biblioteca">
+          {[0,1,2,3].map(row => <i key={row} className="shimmer" />)}
+        </div>}
+        {!library.items.length && !library.scanning && !query && view === 'tracks' && <section className="import-banner">
           <img src={cover} alt="" draggable={false} />
           <div className="import-content">
             <h2>Abre tu biblioteca</h2>
@@ -349,15 +377,19 @@ function App() {
           </div>
         </section>}
 
-        {(library.items.length > 0 || view !== 'tracks' || query) && <div className="library-toolbar">
+        {portrait && selectedAlbum.length > 0 && <div className="library-toolbar album-toolbar">
+          <button className="text-button primary" onClick={() => play(selectedAlbum[0], selectedAlbum)}><Play size={14} fill="currentColor" />Reproducir álbum</button>
+        </div>}
+
+        {!portrait && (library.items.length > 0 || view !== 'tracks' || query) && <div className="library-toolbar">
           <button className="text-button secondary" onClick={() => desktop?.open(false)}><FolderOpen size={15} />Abrir archivo</button>
           <button className="text-button quiet" onClick={() => desktop?.open(true)}><FolderPlus size={15} />Añadir carpeta</button>
         </div>}
 
         <div className="page-area" ref={pages.area}>
-        {!library.items.length && !query && view==='tracks' ? null : view === 'albums' && album === null ? (
+        {!library.items.length && (library.scanning || (!query && view==='tracks')) ? null : view === 'albums' && album === null ? (
           albums.size ? <div className="media-grid">{Array.from(albums).slice(pages.start,pages.end).map(([key, group]) => <button className="media-tile" key={key} onClick={() => setAlbum(key)}>
-            <Artwork item={group.find(item => item.art) ?? group[0]} /><strong>{group[0].album}</strong><span>{group[0].artist || `${group.length} pistas`}</span>
+            <Artwork item={group.find(item => item.art) ?? group[0]} /><strong>{group[0].album}</strong><span>{group[0].artist || (group.length === 1 ? '1 pista' : `${group.length} pistas`)}</span>
           </button>)}</div> : <Empty icon={Disc3} title={query ? 'No hay álbumes que coincidan' : 'Aún no hay álbumes'} />
         ) : view === 'videos' ? (
           videos.length ? <div className="media-grid videos-grid">{videos.slice(pages.start,pages.end).map(item => <article className="media-tile video-tile" key={item.path}>
@@ -384,7 +416,10 @@ function App() {
       </main>
 
       <main className="theater-view" hidden={!showTheater}>
-        <div className="theater-heading"><h1>{activeTitle}</h1><IconButton label={playback.fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} onClick={() => desktop?.action('fullscreen')}>{playback.fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}</IconButton></div>
+        <div className="theater-heading" ref={heading}>
+          <h1 hidden={hideTitle && !playback.fullscreen && !!playback.path}>{activeTitle}</h1>
+          {!playback.fullscreen && <IconButton label="Pantalla completa" onClick={() => desktop?.action('fullscreen')}><Maximize size={18} /></IconButton>}
+        </div>
         <div className={`media-stage ${isVideo ? 'video-stage' : 'audio-stage'}`} onDoubleClick={() => desktop?.action('fullscreen')}>
           <div className="spectrum" hidden={isVideo || !playback.path} aria-hidden="true">{Array.from({length:32},(_,i)=><i key={i}/>)}</div>
           <canvas id="video-frame" ref={canvas} hidden={!isVideo} aria-label="Video en reproducción" />
@@ -413,15 +448,17 @@ function App() {
     </div>
 
     {playback.error && <div className="notice" role="status"><span>{playback.error}</span></div>}
-    <footer className="player" aria-label="Controles de reproducción">
-      <button className="now-playing" title="Ver reproducción actual" onClick={() => switchView('theater')}><Artwork item={active} /><span><strong>{activeTitle}</strong><small>{active?.artist || active?.album || (playback.path ? active?.codec : 'Abre un archivo para empezar')}</small></span></button>
+    <footer className="player" data-idle={!playback.path || undefined} aria-label="Controles de reproducción">
+      <button className="now-playing" aria-label="Ver reproducción actual" title="Ver reproducción actual" onClick={() => switchView('theater')}>
+        {!playback.path && layout === 'music' && <img className="idle-logo" src={logo} alt="" />}
+        <Artwork item={active} /><span><strong>{activeTitle}</strong><small>{active?.artist || active?.album || (playback.path ? active?.codec : 'Abre un archivo para empezar')}</small></span></button>
       <div className="transport">
         <div className="transport-buttons">
-          <IconButton label="Aleatorio" aria-pressed={shuffle} onClick={() => setShuffle(!shuffle)}><Shuffle size={16} /></IconButton>
+          <IconButton label="Aleatorio" aria-pressed={shuffle} onClick={toggleShuffle}><Shuffle size={16} /></IconButton>
           <IconButton label="Anterior" onClick={() => playback.position > 3 ? seek(0) : advance(-1)}><SkipBack size={17} fill="currentColor" /></IconButton>
           <IconButton label={playback.path && !playback.paused && !playback.ended ? 'Pausar' : 'Reproducir'} className="icon-button play-button" onClick={toggle}>{playback.path && !playback.paused && !playback.ended ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}</IconButton>
           <IconButton label="Siguiente" onClick={() => advance(1)}><SkipForward size={17} fill="currentColor" /></IconButton>
-          <IconButton label={`Repetición: ${loop === 'off' ? 'desactivada' : loop === 'all' ? 'toda la cola' : 'una pista'}`} aria-pressed={loop !== 'off'} onClick={() => setLoop(loop === 'off' ? 'all' : loop === 'all' ? 'one' : 'off')}><RepeatIcon size={17} /></IconButton>
+          <IconButton label={`Repetición: ${loop === 'off' ? 'desactivada' : loop === 'all' ? 'toda la cola' : 'una pista'}`} aria-pressed={loop !== 'off'} onClick={cycleLoop}><RepeatIcon size={17} /></IconButton>
         </div>
         <div className="timeline">
           <time>{time(position)}</time>
@@ -452,7 +489,7 @@ function App() {
         <IconButton className="icon-button speaker" label={playback.muted ? 'Restaurar sonido' : 'Silenciar'} aria-pressed={playback.muted} onClick={() => desktop?.control('mute')}><VolumeIcon size={18} /></IconButton>
         <Slider label="Volumen" min={0} max={100} value={playback.volume} fill={playback.muted ? 0 : playback.volume} onChange={event => desktop?.control('volume', +event.target.value)} />
         <span className="tools-divider" />
-        <IconButton label="Cola de reproducción" aria-pressed={showQueue} onClick={() => setShowQueue(!showQueue)}><ListMusic size={20} /></IconButton>
+        <IconButton label="Cola de reproducción" aria-pressed={showQueue} onClick={toggleQueue}><ListMusic size={20} /></IconButton>
         <IconButton label={playback.fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} className="icon-button fullscreen-button" onClick={() => desktop?.action('fullscreen')}>{playback.fullscreen ? <Minimize size={17} /> : <Maximize2 size={17} />}</IconButton>
         <IconButton label="Abrir archivo" className="icon-button compact-open" onClick={() => desktop?.open(false)}><FolderOpen size={17} /></IconButton>
       </div>

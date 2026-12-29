@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {desktop, initialPlayback} from './desktop';
-import {palette} from './colors';
+import {palette,titleInk} from './colors';
 
 export function AudioLight({path,art}:{path?:string;art?:string}) {
   const [colors,setColors] = useState(()=>palette());
@@ -15,9 +15,17 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
   },[path,art]);
 
   useEffect(()=>{
+    if (!path) return;
+    const heading=mesh.current!.parentElement!.querySelector<HTMLElement>('.theater-heading')!;
+    const value=parseInt(colors[0].slice(1),16);
+    titleInk(heading,value>>16,value>>8&255,value&255);
+  },[colors,path]);
+
+  useEffect(()=>{
     if (!desktop) return;
     const root=mesh.current!.parentElement!;
     const speaker=root.querySelector<HTMLElement>('.speaker')!;
+    const spectrum=root.querySelector<HTMLElement>('.spectrum')!;
     const bars=Array.from(root.querySelectorAll<HTMLElement>('.spectrum i'));
     const layers=Array.from(mesh.current!.children) as HTMLElement[];
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -60,6 +68,8 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
     const offState=desktop.onState(next=>{
       if (state.path!==next.path || next.paused || next.muted || !next.volume ||
           Math.abs(next.position-state.position)>.55) reset();
+      if (next.path !== state.path || next.paused || next.muted || !next.volume || state.paused || state.muted || !state.volume)
+        spectrum.toggleAttribute('data-loading',Boolean(next.path && !next.paused && !next.muted && next.volume && !next.error));
       state=next;
       stamp=performance.now();
     });
@@ -77,6 +87,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       if (ctx.state==='suspended') void ctx.resume();
       const delay=time-state.position-(performance.now()-stamp)/1000;
       if (delay<=-pcm.length/24000 || delay>.65) return;
+      spectrum.removeAttribute('data-loading');
       const buffer=ctx.createBuffer(1,pcm.length,24000);
       const data=buffer.getChannelData(0);
       for(let i=0;i<data.length;i++) data[i]=pcm[i]/32768;

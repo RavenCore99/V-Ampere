@@ -1,4 +1,4 @@
-const {app,dialog} = require('electron');
+const {app,dialog,nativeTheme} = require('electron');
 const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
 const {tmpdir} = require('node:os');
@@ -29,6 +29,15 @@ dialog.showOpenDialog=async (_win,options)=>({canceled:false,filePaths:options.p
 setTimeout(()=>app.exit(1),75000).unref();
 app.once('browser-window-created',(_,win)=>{
   const web = win.webContents;
+  const metrics=[];
+  const profile=setInterval(()=>{
+    const processes=app.getAppMetrics();
+    metrics.push(processes.reduce((sum,m)=>({
+      rss:sum.rss+m.memory.workingSetSize/1024,
+      cpu:sum.cpu+m.cpu.percentCPUUsage
+    }),{rss:0,cpu:0}));
+  },1000);
+  profile.unref();
   const js = code=>web.executeJavaScript(code);
   const wait = async code=>{
     for (let i=0;i<75;i++) {
@@ -43,10 +52,28 @@ app.once('browser-window-created',(_,win)=>{
     await delay(200);
     fs.writeFileSync(join(root,name+'.png'),(await web.capturePage()).toPNG());
   };
+  async function overlay(kind) {
+    const [width,height]=await js('[innerWidth,innerHeight]');
+    const move=y=>web.sendInputEvent({type:'mouseMove',x:Math.floor(width/2),y});
+    const opacity=selector=>'getComputedStyle(document.querySelector("'+selector+'")).opacity';
+    const both=value=>wait(['.theater-heading','.player'].map(s=>opacity(s)+'==='+JSON.stringify(value)).join(' && '));
+    const stage='document.querySelector(".media-stage").getBoundingClientRect().height';
+    move(200);
+    await both('0');
+    const before=await js(stage);
+    assert.equal(before,height);
+    move(height-12);
+    await both('1');
+    assert.equal(await js(stage),before);
+    assert.equal(await js('getComputedStyle(document.querySelector(".theater-heading")).backgroundColor'),'rgba(0, 0, 0, 0)');
+    await capture('overlay-'+kind);
+    move(200);
+    await both('0');
+  }
   // Compose foreground/background extremes with the renderer's actual CSS.
   // Both endpoints bound each sRGB channel over any 24-bit media color.
   async function contrast() {
-    const surfaces=await js(`['.player','.titlebar','.sidebar','.library-view','.theater-heading','.queue-panel'].map(s=>{
+    const surfaces=await js(`['.player','.titlebar','.sidebar','.library-view','.queue-panel'].map(s=>{
       const el=document.querySelector(s);
       if (!el) return null;
       const css=getComputedStyle(el);
@@ -71,12 +98,58 @@ app.once('browser-window-created',(_,win)=>{
       await wait('window.amp && document.querySelector(".titlebar")');
       await js('window.amp.onEQ(ok=>window.eqOK=ok);window.amp.onState(s=>window.last=s);window.amp.onLibrary(l=>window.lib=l);window.amp.ready()');
       await wait('window.lib?.items.length===2 && !lib.scanning');
+      await wait('document.querySelector(".app").dataset.colorMode==="system"');
+      nativeTheme.themeSource='light';
+      await wait('document.querySelector(".app.light")');
+      nativeTheme.themeSource='dark';
+      await wait('document.querySelector(".app:not(.light)")');
+      await delay(450);
       await capture('library');
       await js('document.querySelectorAll("nav button")[1].click()');
       await wait('document.querySelector(".media-tile img")?.naturalWidth>0');
       await js('document.querySelector(".media-tile").click()');
       await wait('document.querySelector(".library-header .artwork img")?.naturalWidth>0');
+      await wait('document.querySelector(".album-view").style.getPropertyValue("--album-main").startsWith("#0000f")');
       await capture('album');
+      await click('Ajustes');
+      const selectSetting=(index,value)=>js(`{
+        const field=document.querySelectorAll('.appearance-panel select')[${index}];
+        field.value='${value}';field.dispatchEvent(new Event('change',{bubbles:true}));
+      }`);
+      await selectSetting(1,'music');
+      await wait('document.querySelector(".app").dataset.player==="music"');
+      for(const skin of ['anime','retro','solaris','abyss','cyber']) {
+        await js(`document.querySelector('input[value="${skin}"]').click()`);
+        await wait(`document.querySelector('.app').dataset.skin==='${skin}'`);
+        await js(`(async()=>{
+          const image=new Image();
+          image.src=getComputedStyle(document.querySelector('.app')).getPropertyValue('--skin-wallpaper').split('"')[1];
+          await image.decode();
+        })()`);
+        for(const mode of ['light','dark']) {
+          await selectSetting(0,mode);
+          await wait(`document.querySelector('.app').dataset.colorMode==='${mode}'`);
+          assert(await js('getComputedStyle(document.querySelector(".album-view")).backgroundImage.includes("gradient")'));
+        }
+      }
+      await js('document.querySelector(".feedback-settings input").click()');
+      await wait('localStorage.getItem("amp-feedback-muted")==="true" && document.querySelector(".feedback-settings input[type=range]").disabled');
+      await js('document.querySelector(".feedback-settings input").click()');
+      await capture('settings');
+      await click('Cerrar ajustes');
+      await capture('music-album');
+      assert(await js('document.querySelector(".idle-logo").clientWidth>0'));
+      await js('document.querySelector(".album-toolbar button").click()');
+      await wait('last.position>0.25 && document.querySelector(".now-playing img")?.naturalWidth>0');
+      await capture('music-playing');
+      const bar=await js('document.querySelector(".player").getBoundingClientRect().toJSON()');
+      assert(bar.width<=840 && bar.left>0);
+      await contrast();
+      await click('Detener');
+      await wait('!last.path');
+      await click('Ajustes');
+      await selectSetting(1,'classic');
+      await click('Cerrar ajustes');
       await js('document.querySelector("nav button").click()');
       await click('Maximizar');
       await wait('last.maximized');
@@ -93,12 +166,18 @@ app.once('browser-window-created',(_,win)=>{
       const before=await js(mesh);
       await contrast();
       await capture('audio-lit');
+      assert(await js('document.querySelector(".theater-heading h1").hidden'));
+      await click('Ajustes');
+      await js('document.querySelector(".setting-row input[type=checkbox]").click()');
+      await wait('!document.querySelector(".theater-heading h1").hidden');
+      await click('Cerrar ajustes');
       assert.notEqual(before,await js(mesh),'Audio mesh follows playback');
       await wait('Array.from(document.querySelectorAll(".spectrum i")).some(i=>parseFloat(i.style.transform.slice(7))>.2)');
       await click('Pantalla completa');
       await wait('last.fullscreen');
       await delay(350);
       win.focus();
+      await overlay("audio");
       web.sendInputEvent({type:'mouseMove',x:6,y:170});
       await wait('document.querySelector(".sidebar").getBoundingClientRect().right>150');
       web.sendInputEvent({type:'mouseMove',x:480,y:170});
@@ -119,13 +198,21 @@ app.once('browser-window-created',(_,win)=>{
       await capture('equalizer');
       await js(`window.eqOK=null;
         const hz=document.querySelector(".eq-detail input[type=number]");
-        hz.focus();hz.value="330";hz.blur();`);
+        hz.value="330";hz.dispatchEvent(new FocusEvent("focusout",{bubbles:true}));`);
       await wait('window.eqOK===true && JSON.parse(localStorage.getItem("amp-eq")).bands[4].hz===330');
       await wait(energy+'<.25');
       await js('window.eqOK=null;document.querySelector(".eq-toolbar input").click()');
       await wait('window.eqOK===true');
       await click('Cerrar ecualizador');
-      await click('Convertir');
+      const key=(key,ctrlKey=false)=>js(`window.dispatchEvent(new KeyboardEvent("keydown",{key:${JSON.stringify(key)},ctrlKey:${ctrlKey},cancelable:true}))`);
+      await key('r');
+      await wait(button('Aleatorio')+'.getAttribute("aria-pressed")==="true"');
+      await key('r');
+      await key('l',true);
+      await wait('document.querySelector(".queue-panel")');
+      await key('l',true);
+      await wait('!document.querySelector(".queue-panel")');
+      await key('r',true);
       await wait('document.querySelector(".export-panel").open');
       await js(`document.querySelector(".export-actions button.secondary").click()`);
       await wait('document.querySelector(".export-filename")');
@@ -144,7 +231,7 @@ app.once('browser-window-created',(_,win)=>{
       await wait('last.paused');
       await js('window.amp.control("seek",5);window.amp.control("volume",34)');
       await wait('Math.abs(last.position-5)<0.3 && last.volume===34');
-      await click('Silenciar');
+      await key('m');
       await wait('last.muted');
       await click('Reproducir');
       await wait('last.position>5.3');
@@ -187,6 +274,7 @@ app.once('browser-window-created',(_,win)=>{
       await wait(sidebar+'<=2');
       await delay(350);
       win.focus();
+      await overlay("video");
       web.sendInputEvent({type:'mouseMove',x:5,y:180});
       await wait(sidebar+'>150');
       web.sendInputEvent({type:'mouseMove',x:450,y:180});
@@ -217,8 +305,10 @@ app.once('browser-window-created',(_,win)=>{
       const red=ambient+'.getContext("2d").getImageData(48,0,1,1).data[0]';
       await js('window.amp.control("seek",4)');
       await wait('last.position>4.3 && last.position<5.9 && '+energy+'<.01 && '+red+'>200');
+      await wait('document.querySelector(".theater-heading").dataset.ink==="dark"');
       await js('window.amp.control("seek",7)');
       await wait('last.position>7.1 && last.position<8.9 && '+energy+'>.1 && '+red+'<10');
+      await wait('document.querySelector(".theater-heading").dataset.ink==="light"');
       await wait('last.ended && !last.error');
       pointer('mouseDown',.5);
       pointer('mouseUp',.5);
@@ -280,6 +370,12 @@ app.once('browser-window-created',(_,win)=>{
         }
         assert(await js('document.body.scrollWidth<=innerWidth && document.querySelector(".play-button").getBoundingClientRect().bottom<=innerHeight'));
       }
+      clearInterval(profile);
+      console.log('Electron metrics (1s samples, summed process working sets in MiB, CPU %)',{
+        count:metrics.length,peakMiB:Math.round(Math.max(...metrics.map(m=>m.rss))),
+        meanCPU:(metrics.reduce((n,m)=>n+m.cpu,0)/metrics.length).toFixed(2)
+      });
+      console.log('PASS: five wallpapers, album colors, system appearance, player layouts, title, feedback settings and shortcuts');
       console.log('PASS: audio FFT, EQ, export, light and dark, sidebar, XDG scan/watch, tags, album art, FLAC, controls, click/drag seek, 2h startup seek, ambient glow, MKV frames, thumbnail, mini, glass, resizing');
       await click('Cerrar');
     } catch(error) {

@@ -12,6 +12,22 @@ gh api -H 'Accept: application/vnd.github.raw+json' 'repos/RavenCore99/V-Ampere/
 
 Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O** to open files and **Ctrl+Shift+O** to watch another folder. Click the glass control in the title bar to adjust translucency. The compact button toggles a small player and restores the previous size.
 
+## Appearance and playback
+
+Open **Ajustes** in the title bar to choose a skin, follow the system color scheme, change the player layout, show the title over media or set interface sound volume. The default is Cyber-Prism with system colors, classic controls and the normal playback title hidden. Choose **Inspirado en Apple Music** for the floating transport. Each album uses its own cover palette when available.
+
+| Keys | Action |
+| --- | --- |
+| Space, F, M, S | Play or pause, fullscreen, mute, stop |
+| P, N, R, L | Previous, next, shuffle, cycle repeat |
+| Left / right | Seek 5 seconds, or 3 with Shift, 10 with Alt, 60 with Ctrl, 300 with Ctrl+Alt |
+| Up / down, Home | Adjust volume, return to start |
+| Ctrl+L, Ctrl+E, Ctrl+R | Queue, equalizer, converter |
+| Ctrl+F, Ctrl+O, Ctrl+Shift+O | Search, open file, open folder |
+| Escape, Ctrl+Q | Dismiss the active panel or fullscreen, quit |
+
+Double-click the media to toggle fullscreen. Interface sounds begin after the first user interaction and can be muted independently.
+
 ## Lighting and tools
 
 - Select **Modo claro** or **Modo oscuro** in the title bar. The selection and equalizer settings persist locally. In theater or fullscreen, move the pointer to the left edge to reveal navigation.
