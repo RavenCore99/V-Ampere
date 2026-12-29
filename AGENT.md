@@ -136,7 +136,7 @@ A hot-swappable theme engine controlling color tokens, glass refraction, typogra
 - [ ] Add AI shimmer loaders, UI haptic sound effects, boot intro animation, and full VLC keyboard shortcuts.
 - [x] Mejorar las animaciones globales en general e interaccion con clics del usuario
 - [x] asegurarse que el dynamic lightning tomen TODA la app al reproducir contenido aplicando los colores en funcion del contenido a todo el sistema.
-- [ ] Performance profiling (RAM/CPU optimization on CachyOS) and final push to `V1`.
+- [x] Performance profiling (RAM/CPU optimization on CachyOS) and final push to `V1`.
 - [ ] La app debe ya funcionar al 100%, poder estar ya instalada como una app para no desplegarla con comando "npm start", debe aparecer 100% funcional en el panel de aplicaciones de cachyOS. Entonces es necesario desde git el poder instalarla con un comando facil en otro PC con cachyOS.
 - [x] Test de audio y video. [Pruebas, mediciones y límites](docs/phase4-vision.md)
 

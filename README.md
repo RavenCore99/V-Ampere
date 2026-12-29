@@ -14,7 +14,7 @@ Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O*
 
 ## Appearance and playback
 
-Open **Ajustes** in the title bar to choose a skin, follow the system color scheme, change the player layout, show the title over media or set interface sound volume. The default is Cyber-Prism with system colors, classic controls and the normal playback title hidden. Choose **Inspirado en Apple Music** for the floating transport. Each album uses its own cover palette when available.
+Open **Ajustes** in the title bar to choose a skin, follow the system color scheme, change the player layout, show the title over media or set interface sound volume. The default is Cyber-Prism with system colors, floating controls and the normal playback title hidden. Choose **Clásico** to restore the full-width transport. Each album uses its own cover palette when available.
 
 | Keys | Action |
 | --- | --- |

@@ -16,7 +16,10 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
 
   useEffect(()=>{
     if (!path) return;
-    const heading=mesh.current!.parentElement!.querySelector<HTMLElement>('.theater-heading')!;
+    const root=mesh.current!.parentElement!;
+    const heading=root.querySelector<HTMLElement>('.theater-heading')!;
+    const glow=root.querySelector<HTMLElement>('.player-light')!;
+    colors.forEach((color,i)=>glow.style.setProperty('--cover-'+i,color));
     const value=parseInt(colors[0].slice(1),16);
     titleInk(heading,value>>16,value>>8&255,value&255);
   },[colors,path]);
@@ -24,6 +27,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
   useEffect(()=>{
     if (!desktop) return;
     const root=mesh.current!.parentElement!;
+    const glow=root.querySelector<HTMLElement>('.player-light')!;
     const speaker=root.querySelector<HTMLElement>('.speaker')!;
     const spectrum=root.querySelector<HTMLElement>('.spectrum')!;
     const bars=Array.from(root.querySelectorAll<HTMLElement>('.spectrum i'));
@@ -39,6 +43,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       cancelAnimationFrame(frame);
       scheduled=frame=energy=0;
       speaker.style.setProperty('--energy','0');
+      glow.style.removeProperty('--pulse');
       bars.forEach(bar=>bar.style.transform='scaleY(.04)');
     }
     function animate() {
@@ -50,6 +55,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       energy+=(level-energy)*(level>energy ? .55 : .15);
       speaker.style.setProperty('--energy',energy.toFixed(3));
       if (!reduced.matches) {
+        glow.style.setProperty('--pulse',energy.toFixed(2));
         const t=state.position+(performance.now()-stamp)/1000;
         bars.forEach((bar,i)=>{
           const from=Math.floor(480**(i/bars.length)), to=Math.ceil(480**((i+1)/bars.length));

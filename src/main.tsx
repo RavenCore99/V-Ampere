@@ -68,6 +68,7 @@ function App() {
   const [dragging, setDragging] = useState(false);
   const [scrubbing, setScrubbing] = useState<number | null>(null);
   const heading = useRef<HTMLDivElement>(null);
+  const playerLight = useRef<HTMLCanvasElement>(null);
   const ambient = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -76,7 +77,7 @@ function App() {
 
   useEffect(() => {
     if (!desktop) return;
-    const light = ambientLight(ambient.current!, canvas.current!, heading.current!, titleInk);
+    const light = ambientLight(ambient.current!, canvas.current!, heading.current!, titleInk, playerLight.current!);
     let path = '';
     const listeners = [
       light.dispose,
@@ -449,6 +450,7 @@ function App() {
 
     {playback.error && <div className="notice" role="status"><span>{playback.error}</span></div>}
     <footer className="player" data-idle={!playback.path || undefined} aria-label="Controles de reproducción">
+      <div className="player-light" aria-hidden="true"><canvas ref={playerLight} width={64} height={1} /></div>
       <button className="now-playing" aria-label="Ver reproducción actual" title="Ver reproducción actual" onClick={() => switchView('theater')}>
         {!playback.path && layout === 'music' && <img className="idle-logo" src={logo} alt="" />}
         <Artwork item={active} /><span><strong>{activeTitle}</strong><small>{active?.artist || active?.album || (playback.path ? active?.codec : 'Abre un archivo para empezar')}</small></span></button>

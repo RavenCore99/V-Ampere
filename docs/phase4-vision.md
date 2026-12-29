@@ -12,7 +12,7 @@ REA `list_browser_targets` consultó `http://127.0.0.1:9222` y devolvió `provid
 
 ## Implementación y pruebas en CachyOS
 
-La implementación conserva la paginación de la biblioteca y reserva el desplazamiento de la interfaz de apariencia para Ajustes. La vista de álbum toma los grupos de color saturados de la portada y aplica un fondo con dos focos. Los cinco fondos WebP proceden de ImageGen. La barra flotante es opcional y mantiene el modo compacto para ventanas de poca altura.
+La implementación conserva la paginación de la biblioteca y reserva el desplazamiento de la interfaz de apariencia para Ajustes. La vista de álbum toma los grupos de color saturados de la portada y aplica un fondo con dos focos. Los cinco fondos WebP proceden de ImageGen. La barra flotante se adapta también a ventanas de poca altura.
 
 La proyección interpola entre muestras adyacentes y continúa por las esquinas. Tres búferes reutilizables conservan el historial. Los índices de biblioteca se recalculan cuando cambian los datos o la búsqueda, evitando reconstruirlos en cada actualización de la posición.
 
@@ -27,3 +27,11 @@ Capturas de la prueba con una portada azul sintética y una pista FLAC de 12 seg
 ![Barra sin reproducción](phase4/player-album.png)
 
 ![Barra en reproducción](phase4/player-playing.png)
+
+La barra flotante es ahora el diseño predeterminado para toda la aplicación. El ajuste Clásico sigue disponible. Al reproducir audio, la barra mezcla cuatro tonos de la portada y desplaza el degradado con la energía de la señal. En video se proyectan 64 muestras del borde inferior con aportes de los laterales en las esquinas. La composición utiliza multiplicación en oscuro y trama en claro. Se verificó que los píxeles de la barra cambian al avanzar el video.
+
+![Barra con video de prueba](phase4/player-video.png)
+
+![Audio en modo claro](phase4/player-light.png)
+
+![Ventana compacta](phase4/player-compact.png)

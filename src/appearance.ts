@@ -29,7 +29,7 @@ export function useAppearance() {
     return saved === 'dark' || saved === 'light' ? saved : 'system';
   });
   const [systemLight, setSystemLight] = useState(() => matchMedia('(prefers-color-scheme: light)').matches);
-  const [layout, setLayout] = useState<PlayerLayout>(() => localStorage.getItem('amp-player') === 'music' ? 'music' : 'classic');
+  const [layout, setLayout] = useState<PlayerLayout>(() => localStorage.getItem('amp-player-layout') === 'classic' ? 'classic' : 'music');
   const [hideTitle, setHideTitle] = useState(() => localStorage.getItem('amp-hide-title') !== 'false');
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export function useAppearance() {
   }, []);
   useEffect(() => { localStorage.setItem('amp-skin', skin); }, [skin]);
   useEffect(() => { localStorage.setItem('amp-theme', mode); }, [mode]);
-  useEffect(() => { localStorage.setItem('amp-player', layout); }, [layout]);
+  useEffect(() => { localStorage.setItem('amp-player-layout', layout); }, [layout]);
   useEffect(() => { localStorage.setItem('amp-hide-title', String(hideTitle)); }, [hideTitle]);
 
   const lightMode = mode === 'light' || (mode === 'system' && systemLight);

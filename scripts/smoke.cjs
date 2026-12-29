@@ -116,6 +116,9 @@ app.once('browser-window-created',(_,win)=>{
         const field=document.querySelectorAll('.appearance-panel select')[${index}];
         field.value='${value}';field.dispatchEvent(new Event('change',{bubbles:true}));
       }`);
+      assert.equal(await js('document.querySelector(".app").dataset.player'),'music');
+      await selectSetting(1,'classic');
+      await wait('document.querySelector(".app").dataset.player==="classic"');
       await selectSetting(1,'music');
       await wait('document.querySelector(".app").dataset.player==="music"');
       for(const skin of ['anime','retro','solaris','abyss','cyber']) {
@@ -141,15 +144,14 @@ app.once('browser-window-created',(_,win)=>{
       assert(await js('document.querySelector(".idle-logo").clientWidth>0'));
       await js('document.querySelector(".album-toolbar button").click()');
       await wait('last.position>0.25 && document.querySelector(".now-playing img")?.naturalWidth>0');
+      await wait('getComputedStyle(document.querySelector(".player-light")).backgroundImage.includes("gradient")');
       await capture('music-playing');
       const bar=await js('document.querySelector(".player").getBoundingClientRect().toJSON()');
       assert(bar.width<=840 && bar.left>0);
       await contrast();
       await click('Detener');
       await wait('!last.path');
-      await click('Ajustes');
-      await selectSetting(1,'classic');
-      await click('Cerrar ajustes');
+
       await js('document.querySelector("nav button").click()');
       await click('Maximizar');
       await wait('last.maximized');
@@ -246,7 +248,10 @@ app.once('browser-window-created',(_,win)=>{
       await wait('document.querySelector("#video-frame")?.width===480 && last.position>0.4');
       const frame = 'document.querySelector("#video-frame").toDataURL()';
       const first = await js(frame);
+      const strip='document.querySelector(".player-light canvas").getContext("2d").getImageData(0,0,64,1).data';
+      const startGlow=await js('Array.from('+strip+')');
       await capture('theater');
+      assert.notDeepEqual(startGlow,await js('Array.from('+strip+')'));
       assert(first.length>1000 && first !== await js(frame),'Moving pixels');
       const ambient = 'document.querySelector(".ambient")';
       assert(await js('getComputedStyle('+ambient+').opacity>0'));

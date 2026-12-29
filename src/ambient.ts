@@ -37,10 +37,27 @@ export function sample(width: number, height: number, rgba: Uint8Array, colors =
 }
 
 export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElement, heading:HTMLElement,
-  updateInk:(element:HTMLElement,r:number,g:number,b:number)=>void) {
+  updateInk:(element:HTMLElement,r:number,g:number,b:number)=>void, transport:HTMLCanvasElement) {
   surface.width = cols;
   surface.height = rows;
   const ctx = surface.getContext('2d')!;
+  const strip = transport.getContext('2d')!;
+  const light = strip.createImageData(segments, 1);
+  // Keep the bottom edge spatially aligned with the controls. At each end,
+  // blend in the adjacent vertical edge to carry the corner colors around.
+  function paintTransport() {
+    for (let i=0; i<segments; i++) {
+      const distance = Math.min(i, segments-1-i);
+      const weight = .7*Math.max(0,1-distance/16);
+      const side = (i<segments/2 ? 1 : 2)*segments-1-distance;
+      for (let c=0;c<3;c++) {
+        const bottom = mixed[3*(3*segments+i)+c];
+        light.data[i*4+c] = bottom + (mixed[3*side+c]-bottom)*weight;
+      }
+      light.data[i*4+3]=255;
+    }
+    strip.putImageData(light,0,0);
+  }
   const image = ctx.createImageData(cols, rows);
   const indices = new Uint16Array(cols * rows);
   const neighbors = new Uint16Array(cols * rows);
@@ -66,6 +83,7 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
     }
     if (!previous || !latest) return;
     ctx.putImageData(image, 0, 0);
+    paintTransport();
     if (!points.length) return;
     const rgb=[0,0,0];
     for (const {frame,halo} of points) {
@@ -149,6 +167,7 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
       next = 0;
       latest=undefined;
       ctx.clearRect(0, 0, cols, rows);
+      strip.clearRect(0, 0, segments, 1);
     },
     dispose() { observer.disconnect(); },
   };
