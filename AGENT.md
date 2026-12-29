@@ -103,9 +103,9 @@ A hot-swappable theme engine controlling color tokens, glass refraction, typogra
 - [x] *Git Checkpoint:* Commit initial architecture, assets, and scaffold to `V1`. Verified in `4c19268`.
 
 ### Phase 2: Electron Shell, Window Chrome & Media Engine
-- [ ] Build custom frameless window, multi-frame responsive container, and Liquid Glass slider.
-- [ ] Integrate `libmpv` / `ffmpeg` backend for universal audio/video playback and XDG folder scanning.
-- [ ] *Git Checkpoint:* Commit working playback core and file scanner to `V1`.
+- [x] Build custom frameless window, multi-frame responsive container, and Liquid Glass slider.
+- [x] Integrate `libmpv` / `ffmpeg` backend for universal audio/video playback and XDG folder scanning.
+- [x] *Git Checkpoint:* Commit working playback core and file scanner to `V1`. Verified in `06ed247` with [playback and window tests](scripts/smoke.cjs).
 
 ### Phase 3: Dynamic Lighting, Audio Visualizers & VLC Panels
 - [ ] Implement real-time album-art color extraction + Web Audio API sync.
