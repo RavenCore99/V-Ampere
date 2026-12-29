@@ -8,6 +8,7 @@ A high-performance, native-feeling desktop multimedia suite engineered specifica
 * **Design System Reference Path:** `[/mnt/games/Projects/Repos/V-Ampere/assets/referencias_visuales/estetica.md]`
 * **Visual Assets Reference Directory:** `./assets/
 * **Dynamic Lightning Engine** should be applyed into all app visualization when multimedia is running. The fonts do addapt on all types of colors depending of Dynamic Lightning Engine.
+  - Scroll action **only** approve on settins panel if is necesary. this is for a desing decition.
 
 ---
 
@@ -44,6 +45,7 @@ The autonomous coding agent executing this plan must adhere to the following wor
   - **Design System Reference Path:** `[/mnt/games/Projects/Repos/V-Ampere/assets/referencias_visuales/estetica.md]`
 * **Visual Assets Reference Directory:** `./assets/`
   this is the core of desing of my own personality.
+* **Dynamic Lighting Engine** is a **MANDATORY** for desing and core app visualization.
 
 ---
 
@@ -106,17 +108,30 @@ A hot-swappable theme engine controlling color tokens, glass refraction, typogra
 - [x] Build custom frameless window, multi-frame responsive container, and Liquid Glass slider.
 - [x] Integrate `libmpv` / `ffmpeg` backend for universal audio/video playback and XDG folder scanning.
 - [x] *Git Checkpoint:* Commit working playback core and file scanner to `V1`. Verified in `06ed247` with [playback and window tests](scripts/smoke.cjs).
+- [x] Before Phase 3, run the Phase 2 playback tests.
 
 ### Phase 3: Dynamic Lighting, Audio Visualizers & VLC Panels
-- [ ] Implement real-time album-art color extraction + Web Audio API sync.
-- [ ] Implement video edge-sampling ambient glow.
-- [ ] Build VLC-inspired Export/Transcode panel and 10-band Equalizer.
-- [ ] *Git Checkpoint:* Commit lighting engine and transcoding tools to `V1`.
+- [x] Implement real-time album-art color extraction + Web Audio API sync.
+- [x] Implement video edge-sampling ambient glow. [Implementation and tests](docs/lighting/README.md)
+- [x] Show embedded cover art when opening an album. [Electron test](scripts/smoke.cjs)
+- [x] Add animations in static views on app, in sound icon give animation fluid based on sound
+- [x] Mejorar el slider de reproduccion, al adelantar pistas de video no se realiza correctamente a la primera y esta fallando algunas veces el reproducir videos segun la duracion. Lo ideal es que se pueda reproducir videos de cualquier duracion sin perdidas o cortes o fallos de la app.
+- [x] El motor de dynamic lighning debe abarcar toda la app por completo, tal como se indico a la hora de visualizar la extension en Brave, se debe aplicar todo dynamic lignignt en toda la app cuando se reproduce contenido.
+- [x] el texto y fuentes debe estar visible siempre sin importar los colores que pasen en dynamic lightning
+- [x] Crear un motor de colores hexadecimales que permita ser usado para dynamic lighning para permitir millones de colores de tonos mas claros a tonos mas osc
+- [x] Agregar el modo claro a la app y dynamic Lighning debe permanecer visible incluso en tema claro y adaptable la fuente.
+- [x] Incorporar mejoras sustanciales a todo el motor de Dynamic Ligning, inspirado y re adaptado a la app basado en el plugin que se meciona en Brave. Usar el PC para re chequear.
+- [x] el sidebar izquierdo de opciones podria auto ocultarse para que se pueda visualizar mejor el contenido en full pantalla, solo basta con pasar el cursor para que se despliegue y si se quita el cursor, se vuelve a plegar. ese tipo de animaciones quiero para preservar la visualiacion del reproductor en audio y video.
+- [x] Build VLC-inspired Export/Transcode panel and 10-band Equalizer, necesito todo funcionando al 100%.
+- [x] *Git Checkpoint:* Commit lighting engine and transcoding tools to `V1`. Verified in `55a316d`.
+	- Resultado esperado. Motor de dynamic lighning funcionando al 100% con cualquier video con cualquier paleta de colores con las pistas de audio y sincronizado al 100%.
+- [x] Before Phase 4, run audio and video playback tests. [Phase 3 results and limits](docs/lighting/README.md#verificación-de-la-fase-3)
 
 ### Phase 4: Theme Pack, Haptics, Shimmer Loaders & Polish
 - [ ] Implement the 5 distinct themes with `ImageGen` assets.
 - [ ] Add AI shimmer loaders, UI haptic sound effects, boot intro animation, and full VLC keyboard shortcuts.
 - [ ] Performance profiling (RAM/CPU optimization on CachyOS) and final push to `V1`.
+- [ ] La app debe ya funcionar al 100%, poder estar ya instalada como una app para no desplegarla con comando "npm start", debe aparecer 100% funcional en el panel de aplicaciones de cachyOS.
 
 ### Phase 5: The Future *(Optional — depends on completion of all previous development phases)*
 - [ ] Make the app available for image visualization.
