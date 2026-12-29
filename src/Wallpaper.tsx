@@ -1,3 +1,4 @@
+import { ThemeMotion } from './ThemeMotion';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import logo from '../assets/brand/logo.png';
 import { coverPalette, type Skin } from './appearance';
@@ -63,11 +64,12 @@ export function useWallpaper() {
   return {custom,style,choose,busy,error};
 }
 
-export function Backdrop({skin}:{skin?:Skin}) {
+export function Backdrop({skin,paused=false}:{skin?:Skin;paused?:boolean}) {
   return <div className="backdrop" aria-hidden="true">
     {skin && [1,2].map(index=><i key={skin+index} style={{
       backgroundImage:`url("${frames['../assets/themes/light/'+skin+index+'.webp']}")`
     }}/>)}
+    {skin && <ThemeMotion skin={skin} paused={paused}/>}
   </div>;
 }
 

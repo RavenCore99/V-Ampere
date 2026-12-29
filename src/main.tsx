@@ -238,7 +238,7 @@ function App() {
   }
 
   const count = view === 'albums' && album === null ? albums.size : items.length;
-  const pages = usePages(count, JSON.stringify([view,album,query]), view==='videos'||(view==='albums' && !album)?'grid':'tracks');
+  const pages = usePages(count, JSON.stringify([view,album,query]), view==='videos'?'grid':view==='albums' && !album?'albums':'tracks');
   const queuePages = usePages(availableQueue.length, String(showQueue), 'queue');
   const countLabel = view === 'albums' && album === null ? (count === 1 ? 'álbum' : 'álbumes')
     : view === 'videos' ? (count === 1 ? 'video' : 'videos') : (count === 1 ? 'pista' : 'pistas');
@@ -275,7 +275,7 @@ function App() {
     onDragLeave={() => { if (--dragDepth.current <= 0) { dragDepth.current = 0; setDragging(false); } }}
     onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
     onDrop={onDrop}>
-    <Backdrop skin={animatedSkin}/>
+    <Backdrop skin={animatedSkin} paused={!!lit}/>
     <Launch skin={animatedSkin}/>
     <header className="titlebar" onDoubleClick={() => desktop?.action('maximize')}>
       <div className="wordmark"><img src={logo} alt="" /><span>V–AMPERE</span></div>
@@ -416,7 +416,7 @@ function App() {
 
         <div className="page-area" ref={pages.area}>
         {!library.items.length && (library.scanning || (!query && view==='tracks')) ? null : view === 'albums' && album === null ? (
-          albums.size ? <div className="media-grid">{Array.from(albums).slice(pages.start,pages.end).map(([key, group]) => <button className="media-tile" key={key} onClick={() => setAlbum(key)}>
+          albums.size ? <div className="media-grid albums-grid">{Array.from(albums).slice(pages.start,pages.end).map(([key, group]) => <button className="media-tile" title={[group[0].album,group[0].artist].filter(Boolean).join(" · ")} key={key} onClick={() => setAlbum(key)}>
             <Artwork item={group.find(item => item.art) ?? group[0]} /><strong>{group[0].album}</strong><span>{group[0].artist || (group.length === 1 ? '1 pista' : `${group.length} pistas`)}</span>
           </button>)}</div> : <Empty icon={Disc3} title={query ? 'No hay álbumes que coincidan' : 'Aún no hay álbumes'} />
         ) : view === 'videos' ? (
@@ -431,7 +431,10 @@ function App() {
             {items.slice(pages.start,pages.end).map((item, index) => <div className={`track-row ${item.path === playback.path ? 'current' : ''}`} key={item.path}>
               <button className="track-play" aria-label={`Reproducir ${item.title}`} onClick={() => play(item, items)}>
                 <span className="track-index">{item.path === playback.path && !playback.paused ? <AudioLines size={16} /> : String(pages.start + index + 1).padStart(2, '0')}</span>
-                <span className="track-name"><strong>{item.title}</strong>{(item.artist || item.album) && <span>{[item.artist, item.album].filter(Boolean).join(' · ')}</span>}</span>
+                <span className="track-info">
+                  {!portrait && <Artwork item={item.art ? item : albums.get(albumKey(item))?.find(track=>track.art) ?? item} />}
+                  <span className="track-name"><strong>{item.title}</strong>{(item.artist || item.album) && <span>{[item.artist, item.album].filter(Boolean).join(' · ')}</span>}</span>
+                </span>
                 <span className="track-format">{item.codec || '—'}</span>
                 <time>{item.duration ? time(item.duration) : '—'}</time>
               </button>
@@ -449,7 +452,10 @@ function App() {
           {!playback.fullscreen && <IconButton label="Pantalla completa" onClick={() => desktop?.action('fullscreen')}><Maximize size={18} /></IconButton>}
         </div>
         <div className={`media-stage ${isVideo ? 'video-stage' : 'audio-stage'}`} onDoubleClick={() => desktop?.action('fullscreen')}>
-          <div className="spectrum" hidden={isVideo || !playback.path} aria-hidden="true">{Array.from({length:32},(_,i)=><i key={i}/>)}</div>
+          <div className="spectrum" hidden={isVideo || !playback.path} aria-hidden="true">
+            <canvas width={1440} height={144}/>
+            {Array.from({length:72},(_,i)=><i key={i}/>)}
+          </div>
           <canvas id="video-frame" ref={canvas} hidden={!isVideo} aria-label="Video en reproducción" />
           {!isVideo && (playback.path ? <Artwork item={active} /> : <Empty icon={Clapperboard} title="Sin reproducción"><button className="text-button primary" onClick={() => desktop?.open(false)}><FolderOpen size={16} />Abrir archivo</button></Empty>)}
         </div>

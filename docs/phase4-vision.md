@@ -43,3 +43,9 @@ Se ejecutó el comando de GitHub del README en CachyOS y se verificó la revisi�
 Se repitió la observación en Brave con [Big Buck Bunny](https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=35s). En dos capturas del borde inferior se distinguían el césped verde, una sombra móvil y el suelo naranja bajo los controles. La comparación fue visual. Se redujo el desenfoque, se eliminó la saturación adicional del halo y se ajustó la proyección sobre la barra según su ancho y posición. La referencia temporal sigue siendo la [medición anterior](lighting/README.md).
 
 ImageGen produjo tres claves por tema. Para conservar las imágenes originales se empaquetaron las variaciones de luz como dos mapas WebP por fondo. Retro utiliza recortes del medidor alineados al equipo. CSS interpola la intensidad de los mapas sobre la base y pausa el ciclo durante la reproducción. El fondo propio usa una copia local estática y una paleta adaptada a ambos modos de color.
+
+## Movimiento y colección
+
+Los lienzos de los temas comparten las coordenadas del fondo de 1672 × 941. Las ondas de Cyber-Prism y los pliegues de Solaris recorren ciclos de 12 segundos. El medidor de Retro se dibuja sobre el visor en un ciclo de 6 segundos. En Abyssal se reutiliza la textura del humo del propio fondo en partículas que se desvanecen antes de reiniciarse cada 7 segundos. Las brasas tienen tres ciclos por vuelta. Anime alterna los ojos y la boca con una segunda ilustración de ImageGen en periodos de 12 segundos. La reproducción, las ventanas ocultas y la preferencia de movimiento reducido detienen el dibujo del tema.
+
+El osciloscopio representa 768 muestras a partir de un cruce ascendente por cero de la señal de 24 kHz. Dos trazos secundarios y 72 barras de frecuencia acompañan la señal. La biblioteca calcula el tamaño de las portadas y la paginación de álbumes independientemente de los vídeos. Se muestran miniaturas junto a las pistas y se conserva la relación de aspecto original.

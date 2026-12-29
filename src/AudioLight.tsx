@@ -1,3 +1,4 @@
+import { oscilloscope } from './waveform';
 import {useEffect, useRef, useState} from 'react';
 import {desktop, initialPlayback} from './desktop';
 import {palette,titleInk} from './colors';
@@ -30,6 +31,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
     const glow=root.querySelector<HTMLElement>('.player-light')!;
     const speaker=root.querySelector<HTMLElement>('.speaker')!;
     const spectrum=root.querySelector<HTMLElement>('.spectrum')!;
+    const scope=oscilloscope(spectrum.querySelector('canvas')!);
     const bars=Array.from(root.querySelectorAll<HTMLElement>('.spectrum i'));
     const layers=Array.from(mesh.current!.children) as HTMLElement[];
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -42,6 +44,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       sources.clear();
       cancelAnimationFrame(frame);
       scheduled=frame=energy=0;
+      scope.clear();
       speaker.style.setProperty('--energy','0');
       glow.style.removeProperty('--pulse');
       glow.style.removeProperty('--bass');
@@ -67,6 +70,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
         glow.style.setProperty('--bass', bandPeak(2,9));
         glow.style.setProperty('--treble', bandPeak(128,340));
         const t=state.position+(performance.now()-stamp)/1000;
+        if (!spectrum.hidden && spectrum.offsetWidth) scope.paint(signal,energy,t);
         bars.forEach((bar,i)=>{
           const from=Math.floor(480**(i/bars.length)), to=Math.ceil(480**((i+1)/bars.length));
           let peak=0;

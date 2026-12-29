@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 // Measure the space left by the toolbar, not the dimensions of the screen.
-export function usePages(total: number, key: string, mode: 'tracks'|'grid'|'queue') {
+export function usePages(total: number, key: string, mode: 'tracks'|'grid'|'albums'|'queue') {
   const area = useRef<HTMLDivElement>(null);
   const [capacity, setCapacity] = useState(1);
   const [number, setNumber] = useState(0);
@@ -12,6 +12,19 @@ export function usePages(total: number, key: string, mode: 'tracks'|'grid'|'queu
     if (!node) return;
     const observer = new ResizeObserver(([{contentRect:{width,height}}]) => {
       if (!width || !height) return;
+      if (mode==='albums') {
+        // Share exact measurements with CSS, including the last incomplete page.
+        const columns = Math.max(1,Math.floor((width+14)/(width<530 ? 142 : 182)));
+        const tile = (width+14)/columns-14;
+        const ideal = Math.min(210,Math.floor(tile)-12);
+        const rows = (h:number)=>Math.max(1,Math.floor(h/(ideal+68)));
+        const available = rows(height)*columns>=total ? height : height-32;
+        const count = rows(available);
+        node.style.setProperty('--columns',String(columns));
+        node.style.setProperty('--cover-size',Math.max(24,Math.min(ideal,Math.floor(available/count)-68))+'px');
+        setCapacity(columns*count);
+        return;
+      }
       const columns = mode==='grid' ? Math.max(1,Math.floor((width+12)/180)) : 1;
       const row = mode==='grid' ? 170 : mode==='queue' ? 48 : 51;
       const space = height - (mode==='tracks' ? 32 : 0);

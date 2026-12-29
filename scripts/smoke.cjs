@@ -26,7 +26,7 @@ generate('testsrc2=size=480x270:rate=24:duration=12,hue=h=30*t','-c:v','ffv1',jo
 const output=join(root,'Export');
 fs.mkdirSync(output);
 dialog.showOpenDialog=async (_win,options)=>({canceled:false,filePaths:options.properties.includes('openDirectory')?[output]:[audio]});
-setTimeout(()=>app.exit(1),75000).unref();
+setTimeout(()=>app.exit(1),100000).unref();
 app.once('browser-window-created',(_,win)=>{
   const web = win.webContents;
   const metrics=[];
@@ -39,8 +39,8 @@ app.once('browser-window-created',(_,win)=>{
   },1000);
   profile.unref();
   const js = code=>web.executeJavaScript(code);
-  const wait = async code=>{
-    for (let i=0;i<75;i++) {
+  const wait = async (code,attempts=75)=>{
+    for (let i=0;i<attempts;i++) {
       if (await js('Boolean('+code+')')) return;
       await delay(80);
     }
@@ -62,7 +62,8 @@ app.once('browser-window-created',(_,win)=>{
     await both('0');
     const before=await js(stage);
     assert.equal(before,height);
-    move(height-12);
+    const center=await js('document.querySelector(".player").getBoundingClientRect().toJSON()');
+    move(Math.round(center.top+center.height/2));
     await both('1');
     assert.equal(await js(stage),before);
     assert.equal(await js('getComputedStyle(document.querySelector(".theater-heading")).backgroundColor'),'rgba(0, 0, 0, 0)');
@@ -141,6 +142,29 @@ app.once('browser-window-created',(_,win)=>{
             await image.decode();
           }
         })()`);
+        const motion='document.querySelector(".app > .backdrop canvas")';
+        await wait(motion+'.width>0');
+        if (!await js('matchMedia("(prefers-reduced-motion: reduce)").matches')) {
+          const signature=motion+'.toDataURL("image/webp",.25)';
+          const still=await js(signature);
+          await delay(160);
+          if(skin==='anime') {
+            // Both expression layers must actually paint, even if we join a loop mid-blink.
+            const pixel=(x,y)=>motion+'.getContext("2d").getImageData('+x+','+y+',1,1).data[3]';
+            await js(`document.querySelector('.album-view').style.visibility='hidden';
+              document.querySelector('.appearance-panel').style.visibility='hidden'`);
+            await wait(pixel(172,45)+'>100');
+            fs.writeFileSync(join(root,'blink.png'),(await web.capturePage()).toPNG());
+            await wait(pixel(114,164)+'>200',160);
+            await capture('smile');
+          } else assert(still!==await js(signature),skin+' motion');
+          await js(`document.querySelector('.album-toolbar .primary').focus();
+            document.querySelector('.album-view').style.visibility='hidden';
+            document.querySelector('.appearance-panel').style.visibility='hidden'`);
+          await capture('motion-'+skin);
+          await js(`document.querySelector('.album-view').style.visibility='';
+            document.querySelector('.appearance-panel').style.visibility=''`);
+        }
         for(const mode of ['light','dark']) {
           await selectSetting(0,mode);
           await wait(`document.querySelector('.app').dataset.colorMode==='${mode}'`);
@@ -193,6 +217,11 @@ app.once('browser-window-created',(_,win)=>{
       const before=await js(mesh);
       await contrast();
       await capture('audio-lit');
+      assert(await js('document.querySelector(".spectrum").offsetWidth>500'));
+      const trace='document.querySelector(".spectrum canvas").toDataURL()';
+      const wave=await js(trace);
+      await delay(120);
+      assert(wave!==await js(trace),'Audio trace follows the live signal');
       assert(await js('document.querySelector(".theater-heading h1").hidden'));
       await click('Ajustes');
       await js('document.querySelector(".setting-row input[type=checkbox]").click()');
@@ -375,8 +404,24 @@ app.once('browser-window-created',(_,win)=>{
       fs.unlinkSync(extra);
       await wait('lib.items.length===2');
       await js('document.querySelector("nav button").click()');
-      for(let i=0;i<16;i++) fs.copyFileSync(audio,join(music,i+'.flac'));
+      const covers=['anime','retro','cyber','solaris','abyss'];
+      for(let i=0;i<16;i++) execFileSync('ffmpeg',['-v','error','-i',audio,
+        '-i',join(__dirname,'../assets/themes/'+covers[i%5]+'.webp'),'-map','0:a','-map','1:v',
+        '-c:a','copy','-vf',i%2?'scale=240:-1':'crop=ih:ih,scale=240:240','-c:v','png','-disposition:v','attached_pic',
+        '-metadata','album=Collection '+i,'-metadata','artist=Artist '+i,join(music,i+'.flac')]);
       await wait('lib.items.length===18 && !lib.scanning');
+      await js('document.querySelectorAll("nav button")[1].click()');
+      await wait('document.querySelectorAll(".albums-grid img").length>2');
+      await capture('all-albums');
+      assert(await js(`Array.from(document.querySelectorAll('.albums-grid img')).every(img=>{
+        const rect=img.getBoundingClientRect();
+        return img.naturalWidth>0 && rect.width>108 && Math.abs(rect.width-rect.height)<1 &&
+          getComputedStyle(img).objectFit==='contain' && rect.bottom<document.querySelector('.player').getBoundingClientRect().top;
+      })`),'Uncropped album covers above the transport');
+      await click('Página siguiente');
+      await wait('document.querySelector(".pager span").textContent.startsWith("2 /")');
+      await js('document.querySelector("nav button").click()');
+      await wait('document.querySelector(".track-info img")?.naturalWidth>0');
       await click('Página siguiente');
       await wait('document.querySelector(".pager span").textContent.startsWith("2 /")');
       await click('Página anterior');

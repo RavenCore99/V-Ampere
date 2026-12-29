@@ -54,7 +54,7 @@
   --skin-line: light-dark(#b9a0d1, #654684);
   --skin-accent: light-dark(#81226c, #ffa6e4);
   --skin-radius: 5px;
-  --skin-position: center bottom;
+  --skin-position: right bottom;
 }
 
 .app[data-skin] {
@@ -77,9 +77,11 @@
   pointer-events: none;
   inset: 0;
   opacity: var(--skin-image-opacity);
-  background:
-    linear-gradient(105deg, var(--skin-base) 3%, transparent 95%),
-    var(--skin-wallpaper) var(--skin-position) / cover no-repeat;
+}
+/* Tint the completed scene so animated details match the surrounding artwork. */
+.app > .backdrop::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(105deg, var(--skin-base) 3%, transparent 95%);
 }
 .app[data-skin]:not(.lit) .library-view:not(.album-view) { background: transparent; }
 .app.lit > .backdrop { opacity: calc(var(--skin-image-opacity) * .28); }
@@ -358,3 +360,53 @@
   0%,8% {opacity:0; scale:.86} 40%,82% {opacity:1; scale:1} to {opacity:0; scale:1.04}
 }
 @keyframes launch-shimmer { from {translate:-100%} to {translate:100%} }
+
+.backdrop { container-type:size; }
+.theme-scene {
+  position:absolute; width:max(100cqw, 177.6833cqh); aspect-ratio:1672/941;
+  left:50%; top:50%; translate:-50% -50%; pointer-events:none;
+}
+[data-skin=anime] .theme-scene { left:auto; right:0; translate:0 -50%; }
+[data-skin=abyss] .theme-scene { inset:auto 0 0 auto; translate:none; }
+.theme-scene canvas { position:absolute; height:auto; }
+[data-skin=retro] .backdrop i { display:none; }
+
+.media-grid.albums-grid {
+  grid-template-columns:repeat(var(--columns,1),minmax(0,1fr));
+  grid-template-rows:none; grid-auto-rows:calc(var(--cover-size) + 68px);
+  gap:0 14px; align-content:start;
+}
+.albums-grid .media-tile {
+  align-self:start; justify-self:center; width:min(100%,calc(var(--cover-size) + 12px));
+  padding:6px; background:color-mix(in srgb,var(--surface) 68%,transparent);
+}
+.albums-grid .media-tile:hover { background:var(--surface-raised); }
+.albums-grid .media-tile .artwork {
+  width:100%; height:auto; aspect-ratio:1; margin-bottom:6px;
+  box-shadow:0 3px 9px #0003;
+}
+.albums-grid .artwork img, .track-info .artwork img, .queue-track .artwork img, .now-playing .artwork img {
+  min-width:0; min-height:0; object-fit:contain;
+}
+.track-info { display:flex; align-items:center; gap:10px; min-width:0; }
+.track-info .artwork { flex:none; width:36px; height:36px; }
+.track-info .artwork svg { width:16px; }
+@media (max-width:520px) {
+  .track-info { gap:5px; }
+  .track-info .artwork { width:26px; height:26px; }
+}
+
+.audio-stage .spectrum {
+  width:min(82%,980px); height:min(13cqh,94px); bottom:1%;
+  gap:clamp(1px,.35vw,6px); pointer-events:none;
+  mask-image:linear-gradient(90deg,transparent,#000 10% 90%,transparent);
+}
+.audio-stage .spectrum i {
+  min-width:0; opacity:.45; height:84%; border-radius:1px;
+  background:linear-gradient(var(--accent),white 50%,var(--accent));
+  box-shadow:0 0 8px var(--accent);
+}
+.spectrum canvas { position:absolute; inset:0; width:100%; height:100%; filter:drop-shadow(0 0 4px var(--accent)); }
+.audio-stage > .artwork { width:min(64cqw,68cqh,440px); }
+.is-fullscreen .audio-stage .spectrum { bottom:min(10%,88px); height:min(10cqh,88px); }
+.is-fullscreen .audio-stage > .artwork { width:min(64cqw,55cqh,440px); }

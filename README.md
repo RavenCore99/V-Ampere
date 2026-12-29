@@ -16,7 +16,7 @@ Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O*
 
 Open **Ajustes** in the title bar to choose a skin, follow the system color scheme, change the player layout, show the title over media or set interface sound volume. The default is Cyber-Prism with system colors, floating controls and the normal playback title hidden. Choose **Clásico** to restore the full-width transport. Each album uses its own cover palette when available.
 
-The five built-in backgrounds animate between light keyframes. The five-second launch sequence follows your current theme. Click or press a key to skip it. Reduced motion skips the intro and keeps the backgrounds static.
+The five backgrounds combine ambient lighting with moving ribbons, meter bars, facial expressions, flowing fabric or volcanic smoke. Playback pauses the theme animation. In the audio theater, a live waveform and 72 spectrum bars follow the audio. Album pages adapt to available space and show the full cover, including widescreen art. The five-second launch sequence follows your current theme. Click or press a key to skip it. Reduced motion skips the intro and keeps the backgrounds static.
 
 In **Ajustes → Fondo propio**, choose a JPEG, PNG or WebP. Use 2560 × 1440 (16:9) with the subject near the center. The background fills the window and crops at the edges. V-Ampere stores an optimized copy locally and adapts the light and dark interface palettes. Choosing a built-in theme removes the saved copy. During playback, album art and video edges drive the ambient lighting.
 
