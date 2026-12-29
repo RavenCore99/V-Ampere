@@ -100,7 +100,7 @@ A hot-swappable theme engine controlling color tokens, glass refraction, typogra
 - [x] Run REA MCP to audit host CachyOS media libraries, PipeWire, and VLC installation. [Local evidence](docs/vlc/README.md)
 - [x] Inspect YouTube dynamic lighting behavior in Brave Browser using my PC or using chatgpt extension on Brave open browser by User, so check the main Brave app and don't open a new tab of brave. [Measurements](docs/lighting/README.md)
 - [x] Generate visual assets/logo via `ImageGen` and create structural UI mockups via `Stitch MCP`. [Brand](assets/brand/) · [Mockups](mockups/stitch/README.md)
-- [ ] *Git Checkpoint:* Commit initial architecture, assets, and scaffold to `V1`.
+- [x] *Git Checkpoint:* Commit initial architecture, assets, and scaffold to `V1`. Verified in `4c19268`.
 
 ### Phase 2: Electron Shell, Window Chrome & Media Engine
 - [ ] Build custom frameless window, multi-frame responsive container, and Liquid Glass slider.
