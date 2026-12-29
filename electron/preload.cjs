@@ -1,0 +1,23 @@
+const {contextBridge, ipcRenderer, webUtils} = require('electron');
+function listen(channel, fn) {
+  const listener = (_, data) => {
+    try { fn(data); }
+    finally {
+      if (channel === 'frame') ipcRenderer.send('control','ack',data.generation);
+    }
+  };
+  ipcRenderer.on(channel,listener);
+  return () => ipcRenderer.removeListener(channel,listener);
+}
+contextBridge.exposeInMainWorld('amp',{
+  ready:()=>ipcRenderer.send('ready'),
+  open:folder=>ipcRenderer.send('open',folder),
+  action:name=>ipcRenderer.send('action',name),
+  drop:files=>ipcRenderer.send('drop',Array.from(files,file=>webUtils.getPathForFile(file))),
+  removeFolder:path=>ipcRenderer.send('remove-folder',path),
+  play:path=>ipcRenderer.send('play',path),
+  control:(name,value)=>ipcRenderer.send('control',name,value),
+  onLibrary:fn=>listen('library',fn),
+  onState:fn=>listen('state',fn),
+  onFrame:fn=>listen('frame',fn),
+});

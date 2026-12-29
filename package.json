@@ -8,14 +8,16 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "node scripts/dev.mjs",
+    "dev": "bash scripts/native.sh && node scripts/dev.mjs",
     "dev:web": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
+    "build": "bash scripts/native.sh && tsc --noEmit && vite build",
     "start": "electron .",
     "test": "node scripts/lighting.mjs && npm run build && electron scripts/smoke.cjs"
   },
   "dependencies": {
+    "chokidar": "^4.0.3",
     "framer-motion": "^12.23.0",
+    "lucide-react": "^0.577.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zustand": "^5.0.0"

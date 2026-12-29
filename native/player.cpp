@@ -1,0 +1,135 @@
+// One libmpv instance per selected file. Commands and status are line based.
+// FD 3 carries width, height (little-endian uint32) and opaque RGBA pixels.
+#include <mpv/client.h>
+#include <mpv/render.h>
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include <poll.h>
+#include <string>
+#include <unistd.h>
+#include <vector>
+
+static std::atomic<bool> redraw{false};
+static void notify(void*) { redraw = true; }
+
+static bool send_all(const void* data, size_t size) {
+    auto p = static_cast<const char*>(data);
+    while (size) {
+        auto n = write(3, p, size);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return false;
+        p += n;
+        size -= n;
+    }
+    return true;
+}
+
+static double number(mpv_handle* mp, const char* key) {
+    double value = 0;
+    return mpv_get_property(mp, key, MPV_FORMAT_DOUBLE, &value) < 0 ? 0 : value;
+}
+
+int main(int argc, char** argv) {
+    if (argc != 4 || argv[1][0] != '/') return 1;
+    auto mp = mpv_create();
+    if (!mp) return 2;
+    mpv_set_option_string(mp, "config", "no");
+    mpv_set_option_string(mp, "load-scripts", "no");
+    mpv_set_option_string(mp, "terminal", "no");
+    mpv_set_option_string(mp, "vo", "libmpv");
+    mpv_set_option_string(mp, "hwdec", "auto-safe");
+    mpv_set_option_string(mp, "audio-display", "no");
+    mpv_set_option_string(mp, "volume", argv[2]);
+    mpv_set_option_string(mp, "mute", argv[3]);
+    if (std::getenv("V_AMPERE_TEST_AUDIO")) mpv_set_option_string(mp, "ao", "null");
+    if (mpv_initialize(mp) < 0) return 3;
+    mpv_render_context* renderer = nullptr;
+    mpv_render_param init[] = {
+        {MPV_RENDER_PARAM_API_TYPE, const_cast<char*>(MPV_RENDER_API_TYPE_SW)}, {}
+    };
+    if (mpv_render_context_create(&renderer, mp, init) < 0) return 4;
+    mpv_render_context_set_update_callback(renderer, notify, nullptr);
+    const char* load[] = {"loadfile", argv[1], nullptr};
+    if (mpv_command_async(mp, 0, load) < 0) return 5;
+    std::string pending;
+    std::vector<uint8_t> pixels;
+    int size[2] = {};
+    bool ready = false, credit = true, dirty = false, running = true;
+    int64_t next = 0;
+    while (running) {
+        pollfd input{STDIN_FILENO, POLLIN, 0};
+        if (poll(&input, 1, 5) > 0) {
+            char buf[4096];
+            auto n = read(0, buf, sizeof buf);
+            if (n <= 0) break;
+            pending.append(buf, n);
+            size_t end;
+            while ((end = pending.find('\n')) != std::string::npos) {
+                auto cmd = pending.substr(0, end);
+                pending.erase(0, end + 1);
+                if (cmd == "ack") { credit = true; continue; }
+                else if (cmd == "toggle") mpv_command_string(mp, "cycle pause");
+                else if (cmd == "mute") mpv_command_string(mp, "cycle mute");
+                else if (cmd.starts_with("volume ")) mpv_set_property_string(mp, "volume", cmd.c_str()+7);
+                else if (cmd.starts_with("seek ")) {
+                    const char* args[] = {"seek", cmd.c_str()+5, "absolute+exact", nullptr};
+                    mpv_command_async(mp, 1, args);
+                }
+                next = 0;
+            }
+        }
+        for (;;) {
+            auto ev = mpv_wait_event(mp, 0);
+            if (ev->event_id == MPV_EVENT_NONE) break;
+            if (ev->event_id == MPV_EVENT_FILE_LOADED) ready = true;
+            if (ev->event_id == MPV_EVENT_VIDEO_RECONFIG) {
+                double w = number(mp, "dwidth"), h = number(mp, "dheight");
+                if (w > 0 && h > 0) {
+                    // Bound CPU readback and IPC traffic, retaining the source aspect ratio.
+                    double scale = std::min({1., 1280./w, 720./h});
+                    size[0] = std::max(1, int(std::round(w*scale)));
+                    size[1] = std::max(1, int(std::round(h*scale)));
+                    pixels.resize(size[0]*size[1]*4);
+                    dirty = true;
+                }
+            }
+            if (ev->event_id == MPV_EVENT_END_FILE) {
+                auto end = static_cast<mpv_event_end_file*>(ev->data);
+                std::cout << (end->reason == MPV_END_FILE_REASON_EOF ? "ended" : "error") << std::endl;
+                running = false;
+            }
+            if (ev->event_id == MPV_EVENT_SHUTDOWN) running = false;
+        }
+        if (!running) break;
+        if (redraw.exchange(false) && (mpv_render_context_update(renderer) & MPV_RENDER_UPDATE_FRAME))
+            dirty = true;
+        if (dirty && credit && !pixels.empty()) {
+            size_t stride = size[0]*4;
+            mpv_render_param params[] = {
+                {MPV_RENDER_PARAM_SW_SIZE, size},
+                {MPV_RENDER_PARAM_SW_FORMAT, const_cast<char*>("rgb0")},
+                {MPV_RENDER_PARAM_SW_STRIDE, &stride},
+                {MPV_RENDER_PARAM_SW_POINTER, pixels.data()}, {}
+            };
+            if (mpv_render_context_render(renderer, params) < 0) return 6;
+            for (size_t i = 3; i < pixels.size(); i += 4) pixels[i] = 255;
+            if (!send_all(size, sizeof size) || !send_all(pixels.data(), pixels.size())) break;
+            credit = dirty = false;
+        }
+        if (ready && mpv_get_time_us(mp) >= next) {
+            int paused = 0, mute = 0;
+            mpv_get_property(mp, "pause", MPV_FORMAT_FLAG, &paused);
+            mpv_get_property(mp, "mute", MPV_FORMAT_FLAG, &mute);
+            std::cout << "time " << number(mp, "time-pos") << ' ' << number(mp, "duration")
+                      << ' ' << paused << ' ' << number(mp, "volume") << ' ' << mute << std::endl;
+            next = mpv_get_time_us(mp) + 120000;
+        }
+    }
+    mpv_render_context_free(renderer);
+    mpv_terminate_destroy(mp);
+}

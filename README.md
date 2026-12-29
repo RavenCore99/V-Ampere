@@ -1,39 +1,31 @@
 # V-Ampere
 
-Phase 1 delivers a desktop design gallery for a CachyOS media player. Browse the studies with the thumbnail tabs or previous and next controls. With a tab focused, use ←, →, Home or End. Switch between fit and original size to inspect details.
+A local music and video player for CachyOS. The frameless Electron window uses a custom title bar with native window actions. Switch between tracks, albums, video and theater, or resize down to the compact transport.
 
-[View the offline gallery](mockups/stitch/index.html) by opening the HTML file locally. All previews are bundled PNGs. The controls inside the pictures illustrate future playback and editing features.
+## Install from GitHub
 
-![V-Ampere library study](mockups/stitch/library.png)
+With [prerequisites](docs/install.md) installed and GitHub CLI signed in to an account that can read this private repository, run as your regular user.
 
-## Run on Linux
-
-Use Node.js 22.12 or newer, npm and a graphical session. The first installation needs network access for the locked dependencies and Electron runtime.
-
-```sh
-npm ci
-npm test
-npm start
+```bash
+gh api -H 'Accept: application/vnd.github.raw+json' 'repos/RavenCore99/V-Ampere/contents/install.sh?ref=V1' | bash
 ```
 
-On mounts that strip executable permissions, including the development checkout on CachyOS, replace `npm ci` with `bash scripts/setup-linux.sh`. It installs to a fresh directory under the user cache and links the local `node_modules` there. Keep that directory while using this checkout.
+Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O** to open files and **Ctrl+Shift+O** to watch another folder. Click the glass control in the title bar to adjust translucency. The compact button toggles a small player and restores the previous size.
 
-- `npm run dev` starts the loopback Vite server and Electron together.
-- `npm run dev:web` starts only the Vite preview for development.
-- `npm test` checks the lighting reference, runs TypeScript and Vite, then opens a short-lived Electron smoke test. It verifies image decoding, tab selection, keyboard wraparound and zoom.
-- `npm run build` produces the renderer in `dist/`. Run `npm start` to open it in Electron.
+## Development
 
-## Architecture
+Use Node.js 22.12+, npm, g++, pkg-config, libmpv headers, ffprobe and FFmpeg. On Linux filesystems with normal executable permissions use `npm ci`. On the development machine's mounted checkout use `bash scripts/setup-linux.sh` instead. It links cached dependencies from an executable filesystem.
 
-The [Electron main process](electron/main.cjs) owns the window. It loads the bundled renderer in normal use, rejects new windows and prevents page navigation. The renderer runs sandboxed with context isolation and no Node integration. Only PNG previews enter the application from the Stitch directory. The original design exports remain separate.
+- `npm run dev` builds the C++ helper and launches the desktop window with Vite.
+- `npm test` checks the Phase 1 lighting calculations, builds all components, generates temporary FLAC and MKV fixtures and drives the real Electron renderer in an isolated profile. It uses a null audio output to avoid playing test tones.
+- `npm run build` compiles the helper and renderer. Use `npm start` to launch the result.
 
-[React](src/main.tsx) renders the studies registered in the [catalog](src/studies.ts). [Zustand](src/gallery-store.ts) holds selection and zoom. Tailwind and CSS define the layout, and Framer Motion handles transitions. The [brand assets](assets/brand/) follow the [visual direction](assets/referencias_visuales/estetica.md).
+## Playback architecture
 
-The next phase will add a narrow IPC interface for media commands and events. Native playback, file scanning and FFmpeg jobs belong outside the renderer. The gallery does not currently open user media or execute native media tools.
+The [main process](electron/main.cjs) owns the frameless window, local file dialogs and library. [Chokidar and FFmpeg](electron/library.cjs) watch XDG and custom paths, probe streams, and cache covers and thumbnails. The sandboxed [renderer](src/main.tsx) receives typed data through a [preload bridge](electron/preload.cjs).
 
-## Research and decisions
+[libmpv](native/player.cpp) decodes local files with automatic hardware decoding where available and software fallback. Audio stays in mpv. The embedded software render surface preserves aspect ratio with a 1280 × 720 ceiling. The renderer acknowledges each frame to bound queued pixel data. Higher resolution source files can play at this reduced presentation resolution.
 
-- [Project blueprint and milestones](AGENT.md)
-- [REA evidence, VLC controls and 17 panel captures](docs/vlc/README.md)
-- [Brave lighting measurements and rendering model](docs/lighting/README.md)
-- [Stitch exports and local studies](mockups/stitch/README.md)
+Phase 3 covers ambient effects, equalization and conversion. The [design studies](mockups/stitch/README.md) include previews of these future tools.
+
+[Roadmap](AGENT.md) · [VLC audit](docs/vlc/README.md) · [Lighting study](docs/lighting/README.md) · [Visual direction](assets/referencias_visuales/estetica.md)
