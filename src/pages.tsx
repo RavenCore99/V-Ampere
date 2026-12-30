@@ -2,11 +2,15 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 // Measure the space left by the toolbar, not the dimensions of the screen.
-export function usePages(total: number, key: string, mode: 'tracks'|'grid'|'albums'|'queue') {
+export function usePages(total: number, key: string, mode: 'tracks'|'grid'|'albums'|'queue', revealIndex=-1) {
   const area = useRef<HTMLDivElement>(null);
   const [capacity, setCapacity] = useState(1);
   const [number, setNumber] = useState(0);
   useLayoutEffect(() => {setNumber(0)}, [key]);
+  // Recompute the page after the gallery has been measured at its new size.
+  useLayoutEffect(()=>{
+    if(revealIndex>=0)setNumber(Math.floor(revealIndex/capacity));
+  },[key,revealIndex,capacity]);
   useLayoutEffect(() => {
     const node = area.current;
     if (!node) return;

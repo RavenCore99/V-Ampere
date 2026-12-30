@@ -78,10 +78,22 @@ export function TrackNotice({state}:{state:Playback}) {
   </div>;
 }
 
-export function CinemaControls({state}:{state:Playback}) {
+export function CinemaControls({state,cue}:{state:Playback;cue:number}) {
+  const previousCue=useRef(cue);
+  const [revealed,reveal]=useState(false);
+  useEffect(()=>{
+    if(previousCue.current===cue)return;
+    previousCue.current=cue;
+    reveal(true);
+    const timer=setTimeout(()=>reveal(false),1900);
+    return ()=>clearTimeout(timer);
+  },[cue]);
   const chapter=state.chapters.findLastIndex(c=>c.time<=state.position+.01);
   if(state.ended||state.error)return null;
-  return <div className="cinema-controls">
+  return <div className="cinema-controls" data-revealed={revealed || undefined}
+    onChange={event=>{
+      if(event.target instanceof HTMLSelectElement && !event.target.closest('[data-keyboard]'))event.target.blur();
+    }}>
     {(['audio','sub'] as const).map(kind=>{
       const tracks=state.tracks.filter(t=>t.type===kind);
       if(!tracks.length)return null;

@@ -7,7 +7,7 @@ A music and video player for CachyOS. The frameless Electron window uses a custo
 Run this line in a CachyOS terminal as your regular desktop user. [Installation details](docs/install.md)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/RavenCore99/V-Ampere/V1/install.sh | bash
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/RavenCore99/V-Ampere/V1/install.sh?v=$(date +%s)" | bash
 ```
 
 Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O** to open files and **Ctrl+Shift+O** to watch another folder. Click the glass control in the title bar to adjust translucency. The compact button toggles a small player and restores the previous size.
@@ -18,9 +18,9 @@ Open **Ajustes** in the title bar to choose a skin, follow the system color sche
 
 **Inicio** shows unfinished local videos and recent music. Resume restores the confirmed audio and subtitle selections. **Empezar de nuevo** starts at zero. Music starts at the beginning, with the original queue for albums. **Ajustes → Borrar historial** clears the local history. Direct URLs stay out of history.
 
-In theater, use the **Audio**, **CC** and chapter menus when available. Set preferred languages in **Ajustes**. Hover over the timeline for the time, chapter title and a local preview where available.
+In windowed theater, hover over the upper-right controls or tab to them to reveal **Audio**, **CC** and chapters. Their keyboard shortcuts also show the menus briefly. A video thumbnail lifts, centers and expands over 1.57 seconds. Stopping playback or reaching the end of the queue returns the video to its tile over 1.15 seconds. Reduced motion skips both animations. Set preferred languages in **Ajustes**. Hover over the timeline for the time, chapter title and a local preview where available.
 
-The six backgrounds include **Nocturno CRT**, a 12-second loop with moving raindrops, warm lamplight, CRT reflections and changing facial expressions. It also accompanies music. Video takes priority over theme animation. A single PCM waveform and three labelled meters follow the music. Album pages adapt to available space and show the full cover, including widescreen art. The five-second launch sequence follows your current theme. Click or press a key to skip it. Reduced motion skips the intro and keeps the backgrounds static.
+The six backgrounds include **Nocturno CRT**, a 12-second loop with moving raindrops, warm lamplight, CRT reflections and changing facial expressions. It also accompanies music. Video takes priority over theme animation. A luminous orb sends waves to both sides, driven by the audio spectrum. Bass pulses the cyan core, mids bend violet ribbons and treble sparks pink highlights. On pause, the orb and waves slow together over 2.4 seconds. Screen readers can still read all three levels. Album pages adapt to available space and show the full cover, including widescreen art. The five-second launch sequence follows your current theme. Click or press a key to skip it. Reduced motion skips the intro and keeps the backgrounds static.
 
 In **Ajustes → Fondo propio**, choose a JPEG, PNG or WebP. Use 2560 × 1440 (16:9) with the subject near the center. The background fills the window and crops at the edges. V-Ampere stores an optimized copy locally and adapts the light and dark interface palettes. Choosing a built-in theme removes the saved copy. During playback, album art and video edges drive the ambient lighting.
 
@@ -34,6 +34,7 @@ In **Ajustes → Fondo propio**, choose a JPEG, PNG or WebP. Use 2560 × 1440 (1
 | Ctrl+F, Ctrl+O, Ctrl+Shift+O | Search, open file, open folder |
 | Ctrl+N, Shift+S, E | Open a direct HTTP(S) media address, save the video frame as PNG, step one frame |
 | Ctrl+I, Ctrl+J, Ctrl+P | Media information, live codec details, settings |
+| Page Up, Page Down | Previous or next chapter |
 | B, V | Cycle audio or subtitles, including subtitles off |
 | J / K, G / H | Decrease / increase audio or subtitle delay by 50 ms |
 | Escape, Ctrl+Q | Dismiss the active panel or fullscreen, quit |

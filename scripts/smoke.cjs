@@ -64,6 +64,7 @@ app.once('browser-window-created',(_,win)=>{
     assert.equal(before,height);
     const center=await js('document.querySelector(".player").getBoundingClientRect().toJSON()');
     move(Math.round(center.top+center.height/2));
+    await delay(350); // Let the fullscreen hover transition settle before polling.
     await both('1');
     assert.equal(await js(stage),before);
     assert.equal(await js('getComputedStyle(document.querySelector(".theater-heading")).backgroundColor'),'rgba(0, 0, 0, 0)');
@@ -129,6 +130,7 @@ app.once('browser-window-created',(_,win)=>{
       await checkSweep('.spectrum[data-loading]');
       const bands='Array.from(document.querySelectorAll(".spectrum meter"),m=>m.value)';
       assert.deepEqual(await js('Array.from(document.querySelectorAll(".band-levels label"),l=>l.textContent)'),['Graves','Medios','Agudos']);
+      assert.equal(await js('getComputedStyle(document.querySelector(".band-levels")).clipPath'),'inset(50%)');
       // Drive the real Web Audio FFT with isolated PCM. Inspect its output path
       // during this test only, before any UI feedback sound is triggered.
       await js(`window.monitorOutputs=[];
@@ -377,8 +379,10 @@ app.once('browser-window-created',(_,win)=>{
       if (!reducedMotion) {
         await wait(release);
         const startEnergy=await js(energy);
+        const coasting=await js(trace);
         await delay(950);
         const halfway=await js(energy);
+        assert.notEqual(await js(trace),coasting,"Orb keeps moving during release");
         assert(halfway>0 && halfway<startEnergy,'Wave coasts after pause');
       }
       await wait(energy+'===0');

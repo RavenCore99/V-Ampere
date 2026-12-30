@@ -3,6 +3,8 @@ import {desktop,type Playback} from './desktop';
 
 interface Actions {
   playback: Playback;
+  revealCinema(): void;
+  stop(): void;
   openInfo(page:'info'|'codecs'): void;
   openSettings(): void;
   openNetwork(): void;
@@ -70,12 +72,22 @@ export function usePlaybackShortcuts(actions: Actions) {
             const id=key==='b'?'aid':'sid';
             const ids=actions.playback.tracks.filter(t=>t.type===(id==='aid'?'audio':'sub')).map(t=>t.id);
             if (!ids.length) return;
+            actions.revealCinema();
             if (id==='sid') ids.push(0);
             desktop?.control(id,ids[(ids.indexOf(actions.playback[id])+1)%ids.length]);
           }; break;
           case 'j': case 'k': case 'g': case 'h': action = () => {
+            actions.revealCinema();
             const delay=key==='j'||key==='k'?'audioDelay':'subDelay';
             desktop?.control(delay,actions.playback[delay]+(key==='j'||key==='g'?-.05:.05));
+          }; break;
+          case 'pageup': case 'pagedown': action=()=>{
+            const {chapters,position}=actions.playback;
+            if(!chapters.length)return;
+            const current=chapters.findLastIndex(c=>c.time<=position+.01);
+            const index=Math.max(0,Math.min(chapters.length-1,current+(key==='pageup'?-1:1)));
+            actions.revealCinema();
+            actions.seek(chapters[index].time);
           }; break;
           case 'e': action = () => desktop?.control('frame-step'); break;
           case ' ': case 'mediaplaypause': action = actions.toggle; break;
@@ -83,8 +95,8 @@ export function usePlaybackShortcuts(actions: Actions) {
           case 'l': action = actions.cycleLoop; break;
           case 'f': action = () => desktop?.action('fullscreen'); break;
           case 'm': action = () => desktop?.control('mute'); break;
-          case 's': action = event.shiftKey ? actions.saveFrame : () => desktop?.control('stop'); break;
-          case 'mediastop': action = () => desktop?.control('stop'); break;
+          case 's': action = event.shiftKey ? actions.saveFrame : actions.stop; break;
+          case 'mediastop': action = actions.stop; break;
           case 'n': case 'mediatracknext': action = () => actions.advance(1); break;
           case 'p': case 'mediatrackprevious': action = () => actions.advance(-1); break;
           case 'home': action = () => actions.seek(0); break;

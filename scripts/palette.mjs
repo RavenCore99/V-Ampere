@@ -38,7 +38,7 @@ assert.equal(sample(size,size,pixels.fill(0),buffer),buffer);
 assert(buffer.every(v=>v===0));
 console.log('PASS: four independent edge colors, reusable frame buffers');
 
-import {measureBands,releaseGain,releaseMs,oscilloscope} from '../src/waveform.ts';
+import {measureBands,releaseGain,releaseMs,driveBand,waveOffset} from '../src/waveform.ts';
 const spectrum=new Uint8Array(512), levels=new Float32Array(3);
 for (const [band,hz] of [80,800,5000].entries()) {
   spectrum.fill(0);
@@ -52,25 +52,16 @@ assert.equal(releaseGain(releaseMs),0);
 for(let ms=1;ms<=releaseMs;ms++) assert(releaseGain(ms)<releaseGain(ms-1));
 console.log('PASS: bass, mid and treble isolation and monotonic release');
 
-// The waveform is one complete PCM path. Silence and a finished release
-// both have the same stationary centreline, even after a full-scale signal.
-let strokes=0;
-const points=[];
-const scope=oscilloscope({width:1440,height:104,getContext:()=>({
-  clearRect(){points.length=0;},beginPath(){},lineTo(x,y){points.push([x,y]);},stroke(){strokes++;}
-})});
-const signal=Float32Array.from({length:1024},(_,i)=>Math.sin(2*Math.PI*i*800/24000));
-scope.paint(signal,1);
-assert.equal(strokes,1);
-assert.equal(points[0][0],0);
-assert.equal(points.at(-1)[0],1440);
-assert(points.every(([,y])=>y>=2 && y<=102));
-assert(points.some(([,y])=>y<10) && points.some(([,y])=>y>94));
-scope.paint(signal,0);
-assert(points.every(([,y])=>y===52));
-scope.paint(signal.fill(0),1);
-assert(points.every(([,y])=>y===52));
-console.log('PASS: single PCM trace, full scale and stationary silence');
+const attack=driveBand(1,0,1/60);
+assert(attack>.55 && driveBand(0,attack,1/60)>.75*attack);
+for(let band=0;band<3;band++){
+  const sample=level=>Array.from({length:196},(_,i)=>waveOffset(i/195,band,.7,level));
+  const peak=row=>Math.max(...row.map(Math.abs));
+  assert.equal(Math.abs(sample(1)[0]),0);
+  assert(Math.abs(sample(1).at(-1))<1e-10);
+  assert(peak(sample(1))<=.44 && peak(sample(1))>3*peak(sample(0)));
+}
+console.log('PASS: travelling waves converge at the core and edges and respond to band level');
 
 // A single bright mark in a cinema bar must not turn the whole perimeter black.
 const marked=new Uint8Array(640*360*4);

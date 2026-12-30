@@ -1,4 +1,4 @@
-import { measureBands, oscilloscope, releaseGain } from './waveform';
+import { measureBands, driveBand, audioOrb, releaseGain } from './waveform';
 import {useEffect, useRef, useState} from 'react';
 import {desktop, initialPlayback} from './desktop';
 import {palette,titleInk} from './colors';
@@ -43,7 +43,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
     const glow=root.querySelector<HTMLElement>('.player-light')!;
     const speaker=root.querySelector<HTMLElement>('.speaker')!;
     const spectrum=root.querySelector<HTMLElement>('.spectrum')!;
-    const scope=oscilloscope(spectrum.querySelector('canvas')!);
+    const scope=audioOrb(spectrum.querySelector('canvas')!);
     const meters=Array.from(spectrum.querySelectorAll('meter'));
     const layers=Array.from(mesh.current!.children) as HTMLElement[];
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -70,7 +70,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       lastMeter=0;
       spectrum.removeAttribute('data-release');
       spectrum.style.removeProperty('opacity');
-      scope.paint(signal,0);
+      scope.paint(levels,0,phase);
       speaker.style.setProperty('--energy','0');
       glow.style.removeProperty('--pulse');
       glow.style.removeProperty('--bass');
@@ -88,7 +88,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       const dt=lastFrame ? Math.max(0,Math.min(.1,(now-lastFrame)/1000)) : 1/60;
       lastFrame=now;
       const gain=releaseStart===undefined ? 1 : releaseGain(now-releaseStart);
-      phase+=dt*gain;
+
       // Freeze the last live samples during release. The silent monitor may
       // already have been destroyed, and repeated pause events must not restart it.
       if (analyser) {
@@ -99,8 +99,10 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
         const level=Math.min(1,Math.sqrt(sum/signal.length)*8*state.volume/100);
         energy+=(level-energy)*(1-Math.exp(-dt*(level>energy ? 48 : 10)));
         measureBands(bins,peaks);
-        for(let i=0;i<3;i++) levels[i]+=(peaks[i]-levels[i])*(1-Math.exp(-dt*(peaks[i]>levels[i]?36:9)));
+        for(let i=0;i<3;i++) levels[i]=driveBand(peaks[i],levels[i],dt);
       }
+      // Ease the speed, amplitude and light together without delaying playback controls.
+      phase+=dt*gain*(.32+.56*energy+.48*levels[1]+.26*levels[2]);
       if (!gain || now-lastMeter>=(reduced.matches ? 250 : 50)) {
         meters.forEach((meter,i)=>meter.value=Math.round(100*levels[i]*gain));
         lastMeter=now;
@@ -111,7 +113,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
         glow.style.setProperty('--bass',(levels[0]*gain).toFixed(2));
         glow.style.setProperty('--treble',(levels[2]*gain).toFixed(2));
         if (!spectrum.hidden && spectrum.offsetWidth) {
-          scope.paint(signal,gain);
+          scope.paint(levels,gain,phase);
           spectrum.style.opacity=state.path && !state.ended ? '1' : String(gain);
         }
         layers.forEach((layer,i)=>{
@@ -152,7 +154,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       if (!analyser) {
         analyser=ctx.createAnalyser();
         analyser.fftSize=1024;
-        analyser.smoothingTimeConstant=.35;
+        analyser.smoothingTimeConstant=.18;
         analyser.minDecibels=-75;
         analyser.maxDecibels=-10;
         analyser.connect(sink);

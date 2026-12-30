@@ -50,3 +50,29 @@
 .app.lit .timeline time { font-variant-numeric:tabular-nums; font-weight:600 }
 .app.lit .player .play-button { background:var(--text); color:var(--surface) }
 .app.lit .player .play-button:hover { background:var(--accent); color:var(--surface) }
+
+/* Keep the hit area and layout stable while the windowed selectors fade. */
+.app:not(.is-fullscreen) .cinema-controls { opacity:0 }
+.app:not(.is-fullscreen) .theater-heading:hover .cinema-controls,
+.app:not(.is-fullscreen) .cinema-controls:is([data-revealed],:has(select:open)),
+.app:not(.is-fullscreen)[data-keyboard] .cinema-controls:focus-within { opacity:1 }
+@media (prefers-reduced-motion:no-preference) {
+  .app:not(.is-fullscreen) .cinema-controls { transition:opacity 160ms ease-out }
+}
+.video-launch {
+  position:fixed; inset:0; z-index:6; pointer-events:none;
+  background:#080b13;
+}
+.video-launch img {
+  position:absolute; left:0; top:0; object-fit:cover; border-radius:6px;
+  box-shadow:0 18px 64px #000a,0 2px 8px #0008;
+}
+@media (prefers-reduced-motion:reduce) { .video-launch { display:none } }
+.video-thumb[data-lifting] { opacity:0 }
+.video-launch[data-lift] { animation:dim-library 300ms ease-in both }
+.video-launch[data-lift] img { animation:lift-thumbnail 300ms ease-out both }
+@keyframes dim-library { from { background:transparent } to { background:#080b13ed } }
+@keyframes lift-thumbnail { to { translate:0 -24px; border-radius:12px } }
+.return-card { position:absolute; inset:0 auto auto 0; overflow:hidden; box-shadow:0 18px 60px #0009 }
+.return-card :is(img,canvas) { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:0; box-shadow:none }
+.app .library-view .page-area:has(.videos-grid) { animation:none }

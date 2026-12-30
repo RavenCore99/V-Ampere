@@ -1,3 +1,4 @@
+import {useVideoLaunch} from './VideoLaunch';
 import {Home} from './Home';
 import {Images,House} from 'lucide-react';
 import {ImagePanel} from './ImagePanel';
@@ -71,7 +72,7 @@ function App() {
   const [history,setHistory]=useState<HistoryEntry[]>([]);
   const initialView=useRef(true);
   const albumQueue=useRef<string[]>([]);
-  const [view, setView] = useState<View>('tracks');
+  const [requestedView, setView] = useState<View>('tracks');
   const [query, setQuery] = useState('');
   const [album, setAlbum] = useState<string | null>(null);
   const [queue, setQueue] = useState<string[]>([]);
@@ -163,7 +164,10 @@ function App() {
   const active = networkItem ?? byPath.get(playback.path);
   const activeTitle = active?.title || (playback.path ? basename(playback.path) : 'Sin reproducción');
   const isVideo = active?.kind === 'video';
-  const showTheater = view === 'theater';
+  const videoLaunch=useVideoLaunch(canvas,playback,requestedView==='theater');
+  const view=videoLaunch.lifting?'videos':requestedView;
+  const showTheater=view==='theater';
+  const [cinemaCue,setCinemaCue]=useState(0);
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const {tracks, videos, albums} = useMemo(() => {
     const filtered = normalizedQuery ? library.items.filter(item =>
@@ -199,6 +203,18 @@ function App() {
     setShowQueue(true);
   }
 
+  function returnToGallery(){
+    if(requestedView!=='theater' || !active || active.kind!=='video' || playback.network || !videos.includes(active))return;
+    videoLaunch.finish(active);
+    setShowQueue(false);
+    switchView('videos');
+  }
+
+  function stop(){
+    returnToGallery();
+    desktop?.control('stop');
+  }
+
   function advance(direction: number, automatic = false) {
     const paths = availableQueue.length ? availableQueue : (items.length ? items : library.items).map(item => item.path);
     if (!paths.length) return;
@@ -210,7 +226,10 @@ function App() {
       next = paths.indexOf(choices[Math.floor(Math.random() * choices.length)]);
     } else if (loop === 'all') next = (next + paths.length) % paths.length;
     const path = paths[next];
-    if (!path) return;
+    if (!path) {
+      if(automatic)returnToGallery();
+      return;
+    }
     const item = byPath.get(path);
     if (item) play(item);
     else desktop?.play(path);
@@ -251,7 +270,9 @@ function App() {
   const toggleShuffle = () => setShuffle(!shuffle);
   const cycleLoop = () => setLoop(loop === 'off' ? 'all' : loop === 'all' ? 'one' : 'off');
   usePlaybackShortcuts({
+    stop,
     openInfo: setPanel,
+    revealCinema:()=>setCinemaCue(n=>n+1),
     playback, openSettings:()=>setPanel('settings'),
     toggleQueue, toggleShuffle, cycleLoop,
     openEqualizer: () => { if (innerHeight > 395) setPanel('eq'); },
@@ -301,7 +322,9 @@ function App() {
   }
 
   const count = view === 'albums' && album === null ? albums.size : items.length;
-  const pages = usePages(count, JSON.stringify([view,album,query]), view==='videos'?'grid':view==='albums' && !album?'albums':'tracks');
+  const returnIndex=view==='videos' && videoLaunch.returnPath
+    ? videos.findIndex(item=>item.path===videoLaunch.returnPath) : -1;
+  const pages = usePages(count, JSON.stringify([view,album,query]), view==='videos'?'grid':view==='albums' && !album?'albums':'tracks',returnIndex);
   const queuePages = usePages(availableQueue.length, String(showQueue), 'queue');
   const countLabel = view === 'albums' && album === null ? (count === 1 ? 'álbum' : 'álbumes')
     : view === 'videos' ? (count === 1 ? 'video' : 'videos') : (count === 1 ? 'pista' : 'pistas');
@@ -514,7 +537,7 @@ function App() {
           </button>)}</div> : <Empty icon={Disc3} title={query ? 'No hay álbumes que coincidan' : 'Aún no hay álbumes'} />
         ) : view === 'videos' ? (
           videos.length ? <div className="media-grid videos-grid">{videos.slice(pages.start,pages.end).map(item => <article className="media-tile video-tile" key={item.path}>
-            <button className="video-thumb" aria-label={`Reproducir ${item.title}`} onClick={() => play(item, videos)}><Artwork item={item} /><span className="video-play"><Play size={19} fill="currentColor" /></span><time>{item.duration ? time(item.duration) : '—'}</time></button>
+            <button ref={item.path===videoLaunch.returnPath?videoLaunch.destination:undefined} className="video-thumb" aria-label={`Reproducir ${item.title}`} onClick={event=>{videoLaunch.launch(event.currentTarget,item);play(item,videos)}}><Artwork item={item} /><span className="video-play"><Play size={19} fill="currentColor" /></span><time>{item.duration ? time(item.duration) : '—'}</time></button>
             <div className="video-details"><strong title={item.title}>{item.title}</strong><IconButton label={`Añadir ${item.title} a la cola`} onClick={() => add(item)}><Plus size={16} /></IconButton></div>
             <span>{[item.height ? `${item.height}p` : '', item.codec].filter(Boolean).join(' · ')}</span>
           </article>)}</div> : <Empty icon={Film} title={query ? 'No hay videos que coincidan' : 'Aún no hay videos'}>{!library.items.length && <button className="text-button secondary" onClick={() => desktop?.open(false)}><FolderOpen size={16} />Abrir archivo</button>}</Empty>
@@ -542,7 +565,7 @@ function App() {
       <main className="theater-view" hidden={!showTheater}>
         <div className="theater-heading" ref={heading}>
           <h1 hidden={hideTitle && !playback.fullscreen && !!playback.path}>{activeTitle}</h1>
-          {isVideo&&<CinemaControls state={playback}/>}
+          {isVideo&&<CinemaControls key={playback.path} state={playback} cue={cinemaCue}/>}
           {!playback.fullscreen && <IconButton label="Pantalla completa" onClick={() => desktop?.action('fullscreen')}><Maximize size={18} /></IconButton>}
         </div>
         <div className={`media-stage ${isVideo ? 'video-stage' : 'audio-stage'}`} onDoubleClick={event => {
@@ -578,6 +601,7 @@ function App() {
       </aside>}
     </div>
 
+    {videoLaunch.overlay}
     <TrackNotice state={playback}/>
     {(panel==='info' || panel==='codecs') && <MediaInfo item={active} state={playback} page={panel}
       change={setPanel} close={()=>setPanel(null)}/>}
@@ -628,7 +652,7 @@ function App() {
         </div>
       </div>
       <div className="player-tools">
-        <IconButton label="Detener" disabled={!playback.path} onClick={() => desktop?.control('stop')}><Square size={14} fill="currentColor" /></IconButton>
+        <IconButton label="Detener" disabled={!playback.path} onClick={stop}><Square size={14} fill="currentColor" /></IconButton>
         <IconButton className="icon-button speaker" label={playback.muted ? 'Restaurar sonido' : 'Silenciar'} aria-pressed={playback.muted} onClick={() => desktop?.control('mute')}><VolumeIcon size={18} /></IconButton>
         <Slider label="Volumen" min={0} max={100} value={playback.volume} fill={playback.muted ? 0 : playback.volume} onChange={event => desktop?.control('volume', +event.target.value)} />
         <span className="tools-divider" />
