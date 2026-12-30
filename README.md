@@ -7,7 +7,7 @@ A music and video player for CachyOS. The frameless Electron window uses a custo
 Run this line in a CachyOS terminal as your regular desktop user. [Installation details](docs/install.md)
 
 ```bash
-curl -fsSL --proto '=https' --retry 3 "https://raw.githubusercontent.com/RavenCore99/V-Ampere/V1/install.sh?v=$(date +%s)" | bash
+curl -fsSL --proto '=https' --connect-timeout 15 --retry 3 "https://raw.githubusercontent.com/RavenCore99/V-Ampere/V1/install.sh?v=$(date +%s)" | bash
 ```
 
 Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O** to open files and **Ctrl+Shift+O** to watch another folder. Click the glass control in the title bar to adjust translucency. The compact button toggles a small player and restores the previous size.
@@ -17,6 +17,8 @@ Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O*
 Open **Ajustes** in the title bar to choose a skin, follow the system color scheme, change the player layout, show the title over media or set interface sound volume. The default is Cyber-Prism with system colors, floating controls and the normal playback title hidden. Choose **Clásico** to restore the full-width transport. Each album uses its own cover palette when available.
 
 **Inicio** shows unfinished local videos and recent music. Resume restores the confirmed audio and subtitle selections. **Empezar de nuevo** starts at zero. Music starts at the beginning, with the original queue for albums. **Ajustes → Borrar historial** clears the local history. Direct URLs stay out of history.
+
+In the windowed audio visualizer, playback controls fade after three seconds. Hover over the bottom bar or pause to reveal them. Move to the left edge for navigation or linger at the middle of the right edge to preview the queue. Use the queue button to keep it open.
 
 In windowed theater, hover over the upper-right controls or tab to them to reveal **Audio**, **CC** and chapters. Their keyboard shortcuts also show the menus briefly. A video thumbnail lifts, centers and expands over 1.57 seconds. Stopping playback or reaching the end of the queue returns the video to its tile over 1.15 seconds. Reduced motion skips both animations. Set preferred languages in **Ajustes**. Hover over the timeline for the time, chapter title and a local preview where available.
 

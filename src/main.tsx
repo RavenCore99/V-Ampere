@@ -1,3 +1,4 @@
+import {useEdgePanel} from './useEdgePanel';
 import {useVideoLaunch} from './VideoLaunch';
 import {Home} from './Home';
 import {Images,House} from 'lucide-react';
@@ -76,7 +77,7 @@ function App() {
   const [query, setQuery] = useState('');
   const [album, setAlbum] = useState<string | null>(null);
   const [queue, setQueue] = useState<string[]>([]);
-  const [showQueue, setShowQueue] = useState(false);
+  const [queuePinned, pinQueue] = useState(false);
   const [photo,setPhoto] = useState<Photo>();
   const [panel, setPanel] = useState<'images' | 'info' | 'codecs' | 'glass' | 'folders' | 'eq' | 'export' | 'settings' | 'network' | null>(null);
   const [captureError,setCaptureError] = useState('');
@@ -85,8 +86,6 @@ function App() {
     const timeout=setTimeout(()=>setCaptureError(''),3000);
     return ()=>clearTimeout(timeout);
   },[captureError]);
-  const [topOpen,setTopOpen] = useState(false);
-  const [sidebar,setSidebar] = useState(false);
   const appearance = useAppearance();
   const wallpaper = useWallpaper();
   const animatedSkin = wallpaper.custom ? undefined : appearance.skin;
@@ -169,6 +168,15 @@ function App() {
   const videoLaunch=useVideoLaunch(canvas,playback,requestedView==='theater');
   const view=videoLaunch.lifting?'videos':requestedView;
   const showTheater=view==='theater';
+  const autoTitle=showTheater && !!playback.path && !playback.fullscreen;
+  const topBar=useEdgePanel(autoTitle);
+  const navigation=useEdgePanel(showTheater);
+  const queuePeek=useEdgePanel(showTheater && !queuePinned && !!playback.path);
+  const showQueue=queuePinned || queuePeek.open;
+  function setShowQueue(value:boolean){
+    queuePeek.request(false);
+    pinQueue(value);
+  }
   const [cinemaCue,setCinemaCue]=useState(0);
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const {tracks, videos, albums} = useMemo(() => {
@@ -184,7 +192,8 @@ function App() {
 
   function switchView(destination: View) {
     initialView.current=false;
-    setSidebar(false);
+    navigation.request(false);
+    queuePeek.request(false);
     setView(destination);
     setAlbum(null);
     setPanel(null);
@@ -280,7 +289,7 @@ function App() {
     desktop?.control('seek', Math.max(0, Math.min(playback.duration, position)));
   }
 
-  const toggleQueue = () => setShowQueue(!showQueue);
+  const toggleQueue = () => setShowQueue(!queuePinned);
   const toggleShuffle = () => setShuffle(!shuffle);
   const cycleLoop = () => setLoop(loop === 'off' ? 'all' : loop === 'all' ? 'one' : 'off');
   usePlaybackShortcuts({
@@ -357,12 +366,22 @@ function App() {
   const albumColors = useAlbumColors(portrait);
   const title = album && view === 'albums' ? portrait?.album ?? 'Álbumes' : views[view].label;
 
-  const autoTitle = showTheater && !!playback.path && !playback.fullscreen;
-  useEffect(()=>{ if (!autoTitle) setTopOpen(false); },[autoTitle]);
+  const [idleBar,setIdleBar]=useState(false);
+  const hideBar=autoTitle && !isVideo && !playback.paused && !playback.error && !playback.ended;
+  useEffect(()=>{
+    setIdleBar(false);
+    if(!hideBar)return;
+    const timer=setTimeout(()=>setIdleBar(true),3000);
+    return ()=>clearTimeout(timer);
+  },[hideBar,playback.path]);
   const lit = playback.path && !playback.error && !playback.ended;
   return <div data-audio-view={showTheater && !!lit && !isVideo || undefined} data-auto-title={autoTitle || undefined}
-    data-top-open={autoTitle && (topOpen || panel==='settings' || panel==='glass') || undefined}
-    onPointerLeave={()=>setTopOpen(false)}
+    data-top-open={autoTitle && (topBar.open || panel==='settings' || panel==='glass') || undefined}
+    onPointerLeave={()=>{
+      topBar.request(false,220);
+      navigation.request(false,220);
+      queuePeek.request(false,220);
+    }}
     data-skin={animatedSkin ?? 'custom'} data-player={layout} data-color-mode={mode}
     className={`app ${hideTitle && !playback.fullscreen && playback.path ? 'hide-playback-title' : ''} ${lightMode?'light':''} ${lit ? (isVideo?'lit':'lit audio-lit') : ''} ${playback.fullscreen ? 'is-fullscreen' : ''} ${showQueue ? 'queue-open' : ''}`}
     style={{ '--glass': glass / 100, '--skin-wallpaper': skinWallpaper(skin), ...wallpaper.style } as CSSProperties}
@@ -370,9 +389,19 @@ function App() {
       if (event.key==='Tab' || event.key.startsWith('Arrow')) event.currentTarget.dataset.keyboard='true';
     }}
     onPointerMove={event=>{
-      if (autoTitle) {
-        if (event.clientY<=16 && !topOpen) setTopOpen(true);
-        else if (event.clientY>54 && topOpen) setTopOpen(false);
+      if(showTheater && event.pointerType!=='touch' && !event.buttons && innerHeight>395){
+        const {clientX:x,clientY:y}=event;
+        if(autoTitle)topBar.request(y<=(topBar.open?56:16),y>56?220:0);
+        const left=innerWidth<=760?54:176;
+        const edge=x<=24 || event.nativeEvent.getCoalescedEvents?.().some(p=>p.clientX<=24);
+        if(y>16 && x<=left+12 && (navigation.open || edge))navigation.request(true);
+        else navigation.request(false,220);
+        if(!queuePinned && playback.path){
+          const distance=innerWidth-x;
+          if(queuePeek.open && distance<=Math.min(264,innerWidth*.85)+12)queuePeek.request(true);
+          else if(distance<=16 && y>80 && y<innerHeight-100 && !panel)queuePeek.request(true,160);
+          else queuePeek.request(false,240);
+        }
       }
       if (event.currentTarget.dataset.keyboard) delete event.currentTarget.dataset.keyboard;
     }}
@@ -468,18 +497,9 @@ function App() {
       <FeedbackSettings />
     </section>}
 
-    <div className={`workspace ${sidebar?'sidebar-open':''} ${showTheater ? 'show-theater' : ''}`}
-      onPointerLeave={()=>setSidebar(false)}
-      onPointerMove={event=>{
-        if (!showTheater || event.pointerType === 'touch') return;
-        const outside = event.clientX > (innerWidth <= 760 ? 64 : 186);
-        if (outside) {
-          if (sidebar) setSidebar(false);
-        } else if (!sidebar && (event.clientX <= 24 || event.nativeEvent.getCoalescedEvents?.().some(point=>point.clientX <= 24))) {
-          setSidebar(true);
-        }
-      }}>
-      <button className="sidebar-reveal" aria-label="Mostrar navegación" aria-expanded={sidebar} onPointerEnter={()=>setSidebar(true)} onClick={()=>setSidebar(true)}/>
+    <div className={`workspace ${navigation.open?'sidebar-open':''} ${showTheater ? 'show-theater' : ''}`}>
+      <button className="sidebar-reveal" aria-label="Mostrar navegación" aria-expanded={navigation.open}
+        onClick={()=>navigation.request(true)}/>
       <aside className="sidebar">
         <div>
           <p className="navigation-label">BIBLIOTECA</p>
@@ -626,7 +646,7 @@ function App() {
       change={setPanel} close={()=>setPanel(null)}/>}
     {playback.error && <div className="notice" role="status"><span>{playback.error}</span></div>}
     {captureError && !playback.error && <div className="notice" role="status"><span>{captureError}</span></div>}
-    <footer className="player" data-idle={!playback.path || undefined} aria-label="Controles de reproducción">
+    <footer className="player" data-auto-hidden={hideBar && idleBar || undefined} data-idle={!playback.path || undefined} aria-label="Controles de reproducción">
       <div className="player-light" aria-hidden="true"><canvas ref={playerLight} width={64} height={1} /></div>
       <button className="now-playing" aria-label="Ver reproducción actual" title="Ver reproducción actual" onClick={() => switchView('theater')}>
         {!playback.path && layout === 'music' && <img className="idle-logo" src={logo} alt="" />}
@@ -675,7 +695,7 @@ function App() {
         <IconButton className="icon-button speaker" label={playback.muted ? 'Restaurar sonido' : 'Silenciar'} aria-pressed={playback.muted} onClick={() => desktop?.control('mute')}><VolumeIcon size={18} /></IconButton>
         <Slider label="Volumen" min={0} max={100} value={playback.volume} fill={playback.muted ? 0 : playback.volume} onChange={event => desktop?.control('volume', +event.target.value)} />
         <span className="tools-divider" />
-        <IconButton label="Cola de reproducción" aria-pressed={showQueue} onClick={toggleQueue}><ListMusic size={20} /></IconButton>
+        <IconButton label="Cola de reproducción" aria-pressed={queuePinned} onClick={toggleQueue}><ListMusic size={20} /></IconButton>
         <IconButton label={playback.fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} className="icon-button fullscreen-button" onClick={() => desktop?.action('fullscreen')}>{playback.fullscreen ? <Minimize size={17} /> : <Maximize2 size={17} />}</IconButton>
         <IconButton label="Abrir archivo" className="icon-button compact-open" onClick={() => desktop?.open(false)}><FolderOpen size={17} /></IconButton>
       </div>

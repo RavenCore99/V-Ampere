@@ -3,7 +3,7 @@
 Open a terminal as your regular user on the target PC. Run this line.
 
 ```bash
-curl -fsSL --proto '=https' --retry 3 "https://raw.githubusercontent.com/RavenCore99/V-Ampere/V1/install.sh?v=$(date +%s)" | bash
+curl -fsSL --proto '=https' --connect-timeout 15 --retry 3 "https://raw.githubusercontent.com/RavenCore99/V-Ampere/V1/install.sh?v=$(date +%s)" | bash
 ```
 
 Approve missing packages if pacman asks. Only this step uses sudo.

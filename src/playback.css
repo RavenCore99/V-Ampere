@@ -112,3 +112,32 @@
 @media(prefers-reduced-motion:no-preference){
   .app[data-audio-view] { transition:--cover-0 .85s,--cover-1 .85s,--cover-2 .85s,--cover-3 .85s }
 }
+
+/* Leave the bar's hit area in place so the cover and orb never reflow. */
+@media (min-height:396px) {
+  .app[data-audio-view]:not(.is-fullscreen) .player::before {
+    content:""; position:absolute; inset:-16px 0 -9px; z-index:-1;
+  }
+  .app[data-audio-view]:not(.is-fullscreen) .player[data-auto-hidden]:not(:hover,:active,:has(:active)) {
+    --bar-fade:0;
+    --bar-shift:9px;
+  }
+  .app[data-audio-view]:not(.is-fullscreen) .player { opacity:var(--bar-fade,1) }
+  .app[data-keyboard][data-audio-view]:not(.is-fullscreen) .player:focus-within {
+    opacity:1;
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .app[data-audio-view]:not(.is-fullscreen) .player { transition:opacity .24s ease }
+    .app[data-audio-view]:not(.is-fullscreen) .player > * {
+      translate:0 var(--bar-shift,0px);
+      transition:translate .24s ease;
+    }
+    .app[data-keyboard][data-audio-view]:not(.is-fullscreen) .player:focus-within > * { translate:none }
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .workspace.show-theater .queue-panel { transition:transform .2s ease-out,opacity .18s ease-out }
+  @starting-style {
+    .workspace.show-theater .queue-panel { transform:translateX(35px); opacity:0 }
+  }
+}
