@@ -7,7 +7,7 @@ A music and video player for CachyOS. The frameless Electron window uses a custo
 Run this line in a CachyOS terminal as your regular desktop user. [Installation details](docs/install.md)
 
 ```bash
-curl -fsSL --retry 3 "https://raw.githubusercontent.com/RavenCore99/V-Ampere/V1/install.sh?v=$(date +%s)" | bash
+curl -fsSL --proto '=https' --retry 3 "https://raw.githubusercontent.com/RavenCore99/V-Ampere/V1/install.sh?v=$(date +%s)" | bash
 ```
 
 Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O** to open files and **Ctrl+Shift+O** to watch another folder. Click the glass control in the title bar to adjust translucency. The compact button toggles a small player and restores the previous size.
@@ -20,7 +20,11 @@ Open **Ajustes** in the title bar to choose a skin, follow the system color sche
 
 In windowed theater, hover over the upper-right controls or tab to them to reveal **Audio**, **CC** and chapters. Their keyboard shortcuts also show the menus briefly. A video thumbnail lifts, centers and expands over 1.57 seconds. Stopping playback or reaching the end of the queue returns the video to its tile over 1.15 seconds. Reduced motion skips both animations. Set preferred languages in **Ajustes**. Hover over the timeline for the time, chapter title and a local preview where available.
 
-The six backgrounds include **Nocturno CRT**, a 12-second loop with moving raindrops, warm lamplight, CRT reflections and changing facial expressions. It also accompanies music. Video takes priority over theme animation. A luminous orb sends waves to both sides, driven by the audio spectrum. Bass pulses the cyan core, mids bend violet ribbons and treble sparks pink highlights. On pause, the orb and waves slow together over 2.4 seconds. Screen readers can still read all three levels. Album pages adapt to available space and show the full cover, including widescreen art. The five-second launch sequence follows your current theme. Click or press a key to skip it. Reduced motion skips the intro and keeps the backgrounds static.
+The six backgrounds include **Nocturno CRT**, a 12-second loop with moving raindrops, warm lamplight, CRT reflections and changing facial expressions. The audio visualizer hides the wallpaper and carries the cover palette across the stage and transport. Video takes priority over theme animation. A luminous orb sends waves to both sides, driven by the audio spectrum. Bass pulses the cyan core, mids bend violet ribbons and treble sparks pink highlights. On pause, the orb and waves slow together over 2.4 seconds and the cover recedes. On resume, they accelerate over 1.2 seconds. Songs fade out and back in over 280 ms each way. Screen readers can still read all three levels. Album pages adapt to available space and show the full cover, including widescreen art. The five-second launch sequence follows your current theme. Click or press a key to skip it. Reduced motion skips the intro and keeps the backgrounds static.
+
+**Ajustes → Crossfade de audio** sets the overlap between local songs from 0 (off by default) to 12 seconds. It works for automatic queue advances and manual track changes. Short tracks use a shorter overlap. Videos and network streams are excluded.
+
+**Imágenes** lists your Pictures folder and its subfolders. Use **Añadir** to remember another folder, select a thumbnail to edit it, and press Escape to return to the gallery. Use **Abrir** for a single file.
 
 In **Ajustes → Fondo propio**, choose a JPEG, PNG or WebP. Use 2560 × 1440 (16:9) with the subject near the center. The background fills the window and crops at the edges. V-Ampere stores an optimized copy locally and adapts the light and dark interface palettes. Choosing a built-in theme removes the saved copy. During playback, album art and video edges drive the ambient lighting.
 

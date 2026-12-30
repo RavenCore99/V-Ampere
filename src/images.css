@@ -11,7 +11,7 @@ dialog.images {
   border-radius: 16px;
   overflow: hidden;
 }
-.images[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto }
+.images[open] { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto }
 .images::backdrop { background:#050810bc; backdrop-filter:blur(14px) }
 .images header,.photo-tools,.images button,.images [role=status] { display:flex; align-items:center; gap:8px }
 .images header,.images footer { padding:10px 16px }
@@ -26,7 +26,8 @@ dialog.images {
 .images input[type=color] { width:35px; height:32px; padding:2px }
 .photo-tools { flex-wrap:wrap; gap:5px }
 .images [role=status] { font-size:12px; color:var(--muted); justify-content:center; margin-bottom:8px }
-.photo-stage { container-type:size; position:relative; display:grid; place-items:center; overflow:hidden; background:color-mix(in srgb,var(--photo) 26%,#080a11) }
+.photo-stage { container-type:size; position:relative; display:grid; place-items:center; overflow:hidden }
+.photo-shade { position:absolute; inset:0; background:color-mix(in srgb,var(--photo) 26%,#080a11) }
 .photo-bounds { position:relative; min-width:1px; min-height:1px }
 .photo-light { position:absolute; width:200%; height:200%; max-width:none; inset:-50%; filter:blur(4cqmin) saturate(1.4); opacity:.82; mask-image:radial-gradient(ellipse closest-side,#000 56%,transparent 100%); pointer-events:none }
 .photo-surface { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair; box-shadow:0 8px 32px #0005; background:repeating-conic-gradient(#232631 0 25%,#1a1e28 0 50%) 0/20px 20px }
@@ -34,3 +35,24 @@ dialog.images {
 .images .photo-empty { flex-direction:column; background:transparent; color:#d7e0ec; padding:24px }
 .images .photo-empty svg { width:40px; height:40px; color:var(--accent); margin-bottom:8px }
 @media(max-height:400px) { .images header,.images footer {padding:3px} .images [role=status] {margin:0} }
+
+.picture-stack { position:relative; min-height:0 }
+.gallery-layer { position:absolute; inset:0; grid-row:2 / 4; grid-column:1 }
+.picture-stack { pointer-events:none }
+.picture-stack .photo-stage { position:absolute; inset:0; pointer-events:auto }
+.picture-stack .photo-stage[hidden] { display:none }
+.picture-browser { display:flex; flex-direction:column; gap:12px; height:100%; padding:8px 16px 14px }
+.picture-nav { display:flex; align-items:center; gap:6px }
+.picture-nav select { flex:1; min-width:0; text-overflow:ellipsis }
+.picture-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr)); gap:12px; overflow:auto; align-content:start }
+.picture-grid button { flex-direction:column; min-width:0 }
+.picture-grid button span { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13px }
+.picture-grid img,.images .picture-grid svg { width:100%; height:126px; object-fit:contain; border-radius:6px }
+.images .picture-grid svg { padding:34px; color:var(--accent); stroke-width:1.2 }
+.picture-browser p,.picture-browser [role=alert] { text-align:center; color:var(--muted) }
+.images[data-moving] .photo-stage { overflow:visible; pointer-events:none }
+.images[data-moving] .photo-bounds i { visibility:hidden }
+.images[data-moving] .photo-bounds { z-index:3 }
+.picture-grid img[data-flying] { visibility:hidden }
+.images footer { position:relative; background:var(--tool-bg,#121821) }
+.images[data-moving] footer { pointer-events:none }

@@ -59,10 +59,13 @@ interface Frame {
   rgba: Uint8Array;
 }
 
+export type PictureFolder={roots:string[];path:string;parent?:string;entries:{name:string;path?:string;id?:string}[]};
 export type Photo = {name:string; bytes:Uint8Array};
 interface Desktop {
   viewport(width:number,height:number):void;
   preview(path:string,seconds:number):Promise<string|undefined>;
+  pictures(path?:string,add?:boolean):Promise<PictureFolder|null>;
+  picture(id:string):Promise<Photo>;
   pickImage(): void;
   onImage(callback:(photo:Photo)=>void): ()=>void;
   saveImage(name:string,format:string,data:Uint8Array): Promise<boolean>;
@@ -82,7 +85,7 @@ interface Desktop {
   saveFrame(): Promise<{ok:boolean;error?:string}>;
   drop(files: File[]): void;
   removeFolder(path: string): void;
-  play(path: string, options?: {resume?: boolean; queue?: string[]}): void;
+  play(path: string, options?: {resume?: boolean; crossfade?:number; queue?: string[]}): void;
   onHistory(callback: (entries: HistoryEntry[]) => void): () => void;
   removeHistory(path: string, album: boolean): void;
   clearHistory(): void;

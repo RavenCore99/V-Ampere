@@ -1,4 +1,5 @@
-import {useEffect,useRef,useState,type PointerEvent} from 'react';
+import {Pictures} from './Pictures';
+import {useLayoutEffect,useEffect,useRef,useState,type PointerEvent} from 'react';
 import {Crop,Download,Droplets,FolderOpen,Images,Pencil,RotateCw,Type,Undo2,X} from 'lucide-react';
 import {desktop,type Photo} from './desktop';
 import './images.css';
@@ -37,7 +38,21 @@ function illuminate(source:HTMLCanvasElement, halo:HTMLCanvasElement) {
   halo.closest('dialog')!.style.setProperty('--photo',`rgb(${r} ${g} ${b})`);
 }
 
-export function ImagePanel({photo,close}:{photo?:Photo;close:()=>void}) {
+export function ImagePanel({photo:external,close}:{photo?:Photo;close:()=>void}) {
+  const [selected,setSelected]=useState<Photo>();
+  const photo=external??selected;
+  const tile=useRef<HTMLImageElement|null>(null);
+  const opening=useRef(false);
+  const moving=useRef<Animation|null>(null);
+  const effects=useRef<Animation[]>([]);
+  function clearMotion(){
+    moving.current?.cancel();
+    moving.current=null;
+    effects.current.forEach(animation=>animation.cancel());
+    effects.current=[];
+    tile.current?.removeAttribute('data-flying');
+    dialog.current?.removeAttribute('data-moving');
+  }
   const dialog=useRef<HTMLDialogElement>(null);
   const surface=useRef<HTMLCanvasElement>(null);
   const halo=useRef<HTMLCanvasElement>(null);
@@ -53,6 +68,66 @@ export function ImagePanel({photo,close}:{photo?:Photo;close:()=>void}) {
   const [status,report]=useState('');
   const [busy,setBusy]=useState(false);
 
+  function fly(back:boolean){
+    const image=tile.current,canvas=surface.current!;
+    const finish=(returning=back)=>{
+      clearMotion();
+      if(returning){
+        resize({width:0,height:0});
+        setSelected(undefined);
+        report('');
+        history.current=[];
+        requestAnimationFrame(()=>image?.closest('button')?.focus({preventScroll:true}));
+      }
+    };
+    clearMotion();
+    const start=image?.getBoundingClientRect(),end=canvas.getBoundingClientRect();
+    if(!image || !start?.width || !end.width || matchMedia('(prefers-reduced-motion:reduce)').matches)return finish();
+    const dx=start.x+start.width/2-end.x-end.width/2;
+    const dy=start.y+start.height/2-end.y-end.height/2;
+    const scale=Math.min(start.width/end.width,start.height/end.height);
+    const bounds=canvas.parentElement!;
+    const timing:KeyframeAnimationOptions={
+      duration:back?820:1060,direction:back?'reverse':'normal',fill:'both',
+      easing:back?'cubic-bezier(.4,0,.24,1)':'cubic-bezier(.28,.04,.16,1)'
+    };
+    dialog.current!.setAttribute('data-moving','');
+    image.setAttribute('data-flying','');
+    // Interpolate the whole lit surface from the actual contained thumbnail.
+    const flight=bounds.animate([
+      {transform:`translate3d(${dx}px,${dy}px,0) scale(${scale})`},
+      {transform:'translate3d(0,0,0) scale(1)'}
+    ],timing);
+    const shade=dialog.current!.querySelector('.photo-shade')!;
+    const toolbar=dialog.current!.querySelector('footer')!;
+    effects.current=[
+      shade.animate([{opacity:0},{opacity:1,offset:.9},{opacity:1}],timing),
+      halo.current!.animate([{opacity:0},{opacity:0,offset:.18},{opacity:.82}],timing),
+      toolbar.animate([{opacity:0,transform:'translateY(12px)'},{opacity:0,offset:.45},{opacity:1,transform:'none'}],timing)
+    ];
+    moving.current=flight;
+    flight.onfinish=()=>finish(back || flight.playbackRate<0);
+  }
+  useLayoutEffect(()=>{
+    if(opening.current && size.width && !external){
+      opening.current=false;
+      fly(false);
+    }
+  },[size,external]);
+  function dismiss(){
+    if(!external && selected){
+      const flight=moving.current;
+      if(flight && flight.playState==='running'){
+        if(flight.playbackRate>0 && flight.effect?.getTiming().direction==='normal'){
+          flight.reverse();
+          effects.current.forEach(animation=>animation.reverse());
+        }
+        return;
+      }
+      opening.current=false;
+      fly(true);
+    } else close();
+  }
   function refresh() {
     const canvas=surface.current!;
     resize({width:canvas.width,height:canvas.height});
@@ -71,6 +146,9 @@ export function ImagePanel({photo,close}:{photo?:Photo;close:()=>void}) {
   useEffect(()=>{dialog.current!.showModal();},[]);
   useEffect(()=>{
     if (!photo) return;
+    if(external){
+      clearMotion();
+    }
     let active=true;
     history.current=[];
     resize({width:0,height:0});
@@ -183,7 +261,7 @@ export function ImagePanel({photo,close}:{photo?:Photo;close:()=>void}) {
     finally { setBusy(false); }
   }
   const ratio=size.width/size.height;
-  return <dialog ref={dialog} className="images" aria-label="Editor de imágenes" onCancel={close}
+  return <dialog ref={dialog} className="images" aria-label="Editor de imágenes" onCancel={e=>{e.preventDefault();dismiss()}}
     onKeyDown={e=>{
       if (!e.ctrlKey) return;
       if (e.key==='o') {e.preventDefault(); desktop?.pickImage();}
@@ -191,9 +269,14 @@ export function ImagePanel({photo,close}:{photo?:Photo;close:()=>void}) {
     }}>
     <header><Images size={18}/><strong>Imágenes</strong><span>{photo?.name}</span>
       <button onClick={()=>desktop?.pickImage()}><FolderOpen/>Abrir</button>
-      <button aria-label="Cerrar imágenes" onClick={close}><X/></button></header>
-    <div className="photo-stage">
-      {!size.width && <button className="photo-empty" onClick={()=>desktop?.pickImage()}>
+      <button aria-label={selected&&!external?"Volver a la galería":"Cerrar imágenes"} onClick={dismiss}><X/></button></header>
+    {!external && <div className="gallery-layer" inert={!!selected}>
+        <Pictures open={(file,image)=>{tile.current=image;opening.current=true;setSelected(file)}}/>
+      </div>}
+    <div className="picture-stack">
+    <div className="photo-stage" hidden={!photo || (!!selected && !size.width && status==='Abriendo…')}>
+      <div className="photo-shade"/>
+      {!size.width && !!photo && <button className="photo-empty" onClick={()=>desktop?.pickImage()}>
         <Images/><strong>Abrir imagen</strong>o arrastra un archivo aquí</button>}
       <div hidden={!size.width} className="photo-bounds" style={{width:ratio?`min(88cqw, ${ratio*84}cqh)`:0,aspectRatio:String(ratio)}}>
         <canvas ref={halo} width="256" height="256" className="photo-light"/>
@@ -203,7 +286,8 @@ export function ImagePanel({photo,close}:{photo?:Photo;close:()=>void}) {
           width:selection.w/size.width*100+'%',height:selection.h/size.height*100+'%'}}/>}
       </div>
     </div>
-    <footer>
+    </div>
+    <footer hidden={!photo}>
       <div role="status">{!!size.width && <output>{size.width} × {size.height}</output>}
         {status || (!!size.width && (tool==='Texto'?'Pulsa para colocar el texto':tool==='Dibujar'?'Arrastra para dibujar':'Arrastra para '+tool.toLowerCase()))}</div>
       {!!size.width && <div className="photo-tools">

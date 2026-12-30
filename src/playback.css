@@ -76,3 +76,39 @@
 .return-card { position:absolute; inset:0 auto auto 0; overflow:hidden; box-shadow:0 18px 60px #0009 }
 .return-card :is(img,canvas) { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:0; box-shadow:none }
 .app .library-view .page-area:has(.videos-grid) { animation:none }
+
+@media (prefers-reduced-motion:no-preference) {
+  .audio-stage > .artwork {
+    scale:.87;
+    transition:scale .85s cubic-bezier(.22,.7,.25,1),box-shadow .85s;
+  }
+  .audio-stage[data-playing] > .artwork {
+    scale:1;
+    box-shadow:0 22px 54px #02031873,0 4px 12px #02031840;
+  }
+  @starting-style { .audio-stage[data-playing] > .artwork { scale:.87 } }
+}
+
+/* Interpolate the same album palette behind the stage and the transport. */
+@property --cover-0 { syntax:"<color>"; inherits:true; initial-value:#182441 }
+@property --cover-1 { syntax:"<color>"; inherits:true; initial-value:#38456a }
+@property --cover-2 { syntax:"<color>"; inherits:true; initial-value:#090e21 }
+@property --cover-3 { syntax:"<color>"; inherits:true; initial-value:#69759a }
+.app[data-audio-view] > .backdrop { display:none }
+.app[data-audio-view] > .mesh { background:linear-gradient(135deg,var(--cover-0),var(--cover-2) 68%,var(--cover-1)) }
+.app[data-audio-view] .mesh::after {
+  content:""; position:absolute; inset:0;
+  background:radial-gradient(ellipse at 50% 33%,transparent 15%,#05071540 80%),
+             linear-gradient(transparent 38%,#0609169e 80%,#05061780);
+}
+.app[data-audio-view] .audio-stage > .artwork { border:1px solid #ffffff28; border-radius:clamp(10px,2cqh,20px) }
+.app[data-audio-view] .audio-stage .listening { background:none; text-shadow:0 2px 12px #000a; gap:5px }
+.app[data-audio-view] .listening strong { font-size:clamp(16px,3cqh,25px); letter-spacing:-.035em }
+.app[data-audio-view] .listening span { color:#ffffffdb }
+.app[data-audio-view] .player-light { background-size:165% 100%; opacity:1 }
+.app[data-audio-view] .player { box-shadow:inset 0 1px #ffffff24,0 12px 32px #02041747 }
+.mix-setting input { min-width:50px; flex:1 }
+.mix-setting output { min-width:4ch; text-align:right; font-variant-numeric:tabular-nums }
+@media(prefers-reduced-motion:no-preference){
+  .app[data-audio-view] { transition:--cover-0 .85s,--cover-1 .85s,--cover-2 .85s,--cover-3 .85s }
+}

@@ -65,7 +65,7 @@ static void list_tracks(mpv_handle* mp) {
 }
 
 int main(int argc, char** argv) {
-    if (argc != 5) return 1;
+    if (argc != 5 && argc != 6) return 1;
     const std::string source(argv[1]);
     const bool network = source.starts_with("https://") || source.starts_with("http://");
     if (!network && !source.starts_with('/')) return 1;
@@ -82,7 +82,8 @@ int main(int argc, char** argv) {
             mpv_set_option_string(mp, "autoload-files", "no") < 0 ||
             mpv_set_option_string(mp, "ytdl", "no") < 0) return 8;
     }
-    mpv_set_option_string(mp, "volume", argv[2]);
+    double mix = argc == 6 ? 0 : 1;
+    mpv_set_option_string(mp, "volume", mix ? argv[2] : "0");
     mpv_set_option_string(mp, "mute", argv[3]);
     if (std::getenv("V_AMPERE_TEST_AUDIO")) mpv_set_option_string(mp, "ao", "null");
     if (*argv[4]) {
@@ -104,6 +105,15 @@ int main(int argc, char** argv) {
     int size[2] = {};
     bool ready = false, credit = true, dirty = false, running = true;
     int64_t next = 0;
+    // Keep the user's slider separate from mpv's temporary playback gain.
+    double volume = std::stod(argv[2]), fade = 1;
+    bool fadingOut = false;
+    int64_t lastFade = 0;
+    auto applyVolume = [&]() {
+        // mpv's volume slider is cubic. Mix coefficients are linear amplitudes.
+        double level = volume * fade * std::cbrt(mix);
+        mpv_set_property(mp, "volume", MPV_FORMAT_DOUBLE, &level);
+    };
     int maxWidth = 1280, maxHeight = 720;
     auto resize = [&]() {
         const double w = number(mp, "dwidth"), h = number(mp, "dheight");
@@ -139,7 +149,29 @@ int main(int argc, char** argv) {
                     }
                     continue;
                 }
-                else if (cmd == "toggle") mpv_command_string(mp, "cycle pause");
+                else if (cmd.starts_with("mix ")) {
+                    double gain;
+                    if (std::sscanf(cmd.c_str()+4, "%lf", &gain)==1 && std::isfinite(gain)) {
+                        mix = std::clamp(gain, 0., 1.);
+                        applyVolume();
+                    }
+                    continue;
+                }
+                else if (cmd == "toggle") {
+                    if (!ready || number(mp, "vid") > 0) {
+                        mpv_command_string(mp, "cycle pause");
+                    } else {
+                        int paused = 0;
+                        mpv_get_property(mp, "pause", MPV_FORMAT_FLAG, &paused);
+                        fadingOut = !paused && !fadingOut;
+                        lastFade = mpv_get_time_us(mp);
+                        if (paused) {
+                            fade = 0;
+                            applyVolume();
+                            mpv_set_property_string(mp, "pause", "no");
+                        }
+                    }
+                }
                 else if (cmd == "mute") mpv_command_string(mp, "cycle mute");
                 else if (cmd.starts_with("aid ") || cmd.starts_with("sid ")) {
                     mpv_set_property_string(mp, cmd.substr(0,3).c_str(), cmd.c_str()+4);
@@ -154,12 +186,30 @@ int main(int argc, char** argv) {
                     int result = mpv_set_property_string(mp, "af", af.c_str());
                     std::cout << (result < 0 ? "eq-error" : "eq-ok") << std::endl;
                 }
-                else if (cmd.starts_with("volume ")) mpv_set_property_string(mp, "volume", cmd.c_str()+7);
+                else if (cmd.starts_with("volume ")) {
+                    double requested;
+                    if (std::sscanf(cmd.c_str()+7, "%lf", &requested)==1 && std::isfinite(requested)) {
+                        volume = std::clamp(requested, 0., 100.);
+                        applyVolume();
+                    }
+                }
                 else if (cmd.starts_with("seek ")) {
                     seek_target = cmd.substr(5);
                 }
                 next = 0;
             }
+        }
+        if (lastFade) {
+            const auto now = mpv_get_time_us(mp);
+            const double step = (now - lastFade) / 280000.;
+            lastFade = now;
+            fade = std::clamp(fade + (fadingOut ? -step : step), 0., 1.);
+            applyVolume();
+            if (fadingOut && fade == 0) {
+                mpv_set_property_string(mp, "pause", "yes");
+                fadingOut = false;
+                lastFade = next = 0;
+            } else if (!fadingOut && fade == 1) lastFade = 0;
         }
         for (;;) {
             auto ev = mpv_wait_event(mp, 0);
@@ -212,7 +262,7 @@ int main(int argc, char** argv) {
             int64_t audio_index = -1;
             mpv_get_property(mp, "current-tracks/audio/ff-index", MPV_FORMAT_INT64, &audio_index);
             std::cout << "time " << number(mp, "time-pos") << ' ' << number(mp, "duration")
-                      << ' ' << paused << ' ' << number(mp, "volume") << ' ' << mute << ' ' << audio_index
+                      << ' ' << paused << ' ' << volume << ' ' << mute << ' ' << audio_index
                       << ' ' << number(mp, "current-tracks/audio/id") << ' ' << number(mp, "current-tracks/sub/id")
                       << ' ' << number(mp, "audio-delay") << ' ' << number(mp, "sub-delay")
                       << ' ' << number(mp, "audio-params/samplerate") << ' ' << number(mp, "audio-params/channel-count")

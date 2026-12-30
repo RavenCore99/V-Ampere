@@ -92,6 +92,8 @@ function App() {
   const animatedSkin = wallpaper.custom ? undefined : appearance.skin;
   const { skin, mode, layout, hideTitle, lightMode } = appearance;
   const [glass, setGlass] = useState(() => Number(localStorage.getItem('amp-glass') ?? '45'));
+  const [crossfade,setCrossfade]=useState(()=>Math.min(12,Math.max(0,Number(localStorage.getItem('amp-crossfade'))||0)));
+  const mixing=useRef('');
   const [shuffle, setShuffle] = useState(false);
   const [loop, setLoop] = useState<Loop>('off');
   const [dragging, setDragging] = useState(false);
@@ -195,7 +197,7 @@ function App() {
       setQueue(paths);
     }
     if (item.kind === 'video') setView('theater');
-    desktop?.play(item.path,{queue:albumQueue.current.includes(item.path)?albumQueue.current:[]});
+    desktop?.play(item.path,{crossfade,queue:albumQueue.current.includes(item.path)?albumQueue.current:[]});
   }
 
   function add(item: MediaItem) {
@@ -215,7 +217,7 @@ function App() {
     desktop?.control('stop');
   }
 
-  function advance(direction: number, automatic = false) {
+  function advance(direction: number, automatic = false, overlap=false) {
     const paths = availableQueue.length ? availableQueue : (items.length ? items : library.items).map(item => item.path);
     if (!paths.length) return;
     let next = currentIndex + direction;
@@ -231,9 +233,21 @@ function App() {
       return;
     }
     const item = byPath.get(path);
+    if(overlap && (item?.kind!=='audio' || path===playback.path))return;
     if (item) play(item);
     else desktop?.play(path);
   }
+
+  useEffect(()=>{
+    if(mixing.current!==playback.path)mixing.current='';
+    if(!crossfade || active?.kind!=='audio' || loop==='one' || playback.paused || playback.ended ||
+      playback.error || playback.network || playback.position<=0 || currentIndex<0 || availableQueue.length<2)return;
+    const remaining=playback.duration-playback.position;
+    if(remaining>0 && remaining<=Math.min(crossfade,playback.duration/2) && !mixing.current){
+      mixing.current=playback.path;
+      advance(1,true,true);
+    }
+  },[playback,crossfade,loop,queue,active]);
 
   useEffect(() => {
     if (!playback.ended) {
@@ -346,7 +360,7 @@ function App() {
   const autoTitle = showTheater && !!playback.path && !playback.fullscreen;
   useEffect(()=>{ if (!autoTitle) setTopOpen(false); },[autoTitle]);
   const lit = playback.path && !playback.error && !playback.ended;
-  return <div data-auto-title={autoTitle || undefined}
+  return <div data-audio-view={showTheater && !!lit && !isVideo || undefined} data-auto-title={autoTitle || undefined}
     data-top-open={autoTitle && (topOpen || panel==='settings' || panel==='glass') || undefined}
     onPointerLeave={()=>setTopOpen(false)}
     data-skin={animatedSkin ?? 'custom'} data-player={layout} data-color-mode={mode}
@@ -370,7 +384,7 @@ function App() {
     onDragLeave={() => { if (--dragDepth.current <= 0) { dragDepth.current = 0; setDragging(false); } }}
     onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
     onDrop={onDrop}>
-    <Backdrop skin={animatedSkin} paused={!!lit && (isVideo || animatedSkin!=='nocturne')}/>
+    <Backdrop skin={animatedSkin} paused={!!lit && (showTheater || isVideo || animatedSkin!=='nocturne')}/>
     <Launch skin={animatedSkin}/>
     <header className="titlebar" onDoubleClick={() => desktop?.action('maximize')}>
       <div className="wordmark"><img src={logo} alt="" /><span>V–AMPERE</span></div>
@@ -445,6 +459,11 @@ function App() {
       </label>
       <label className="setting-row">Ocultar título sobre el contenido
         <input type="checkbox" checked={hideTitle} onChange={event => appearance.setHideTitle(event.target.checked)} />
+      </label>
+      <label className="setting-row mix-setting">Crossfade de audio
+        <input aria-label="Crossfade de audio" type="range" min="0" max="12" step="1" value={crossfade}
+          onChange={event=>{setCrossfade(+event.target.value);localStorage.setItem('amp-crossfade',event.target.value)}}/>
+        <output>{crossfade ? crossfade+' s' : 'Off'}</output>
       </label>
       <FeedbackSettings />
     </section>}
@@ -527,7 +546,7 @@ function App() {
           const paths=item.queue.length?item.queue:[item.path];
           albumQueue.current=item.queue;
           setQueue(paths);
-          desktop?.play(paths[0],{resume,queue:item.queue});
+          desktop?.play(paths[0],{resume,crossfade,queue:item.queue});
           switchView('theater');
         }}/>}
         <div className="page-area" hidden={view==='home'} ref={pages.area}>
@@ -568,7 +587,7 @@ function App() {
           {isVideo&&<CinemaControls key={playback.path} state={playback} cue={cinemaCue}/>}
           {!playback.fullscreen && <IconButton label="Pantalla completa" onClick={() => desktop?.action('fullscreen')}><Maximize size={18} /></IconButton>}
         </div>
-        <div className={`media-stage ${isVideo ? 'video-stage' : 'audio-stage'}`} onDoubleClick={event => {
+        <div data-playing={!!playback.path && !playback.paused && !playback.ended || undefined} className={`media-stage ${isVideo ? 'video-stage' : 'audio-stage'}`} onDoubleClick={event => {
           if (event.button === 0) desktop?.action('fullscreen');
         }}>
           <AudioSpectrum hidden={isVideo}/>

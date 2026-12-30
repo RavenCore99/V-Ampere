@@ -12,6 +12,8 @@ function listen(channel, fn) {
 contextBridge.exposeInMainWorld('amp',{
   viewport:(w,h)=>ipcRenderer.send('viewport',w,h),
   preview:(path,seconds)=>ipcRenderer.invoke('preview',path,seconds),
+  pictures:(path,add)=>ipcRenderer.invoke('pictures:list',path,add),
+  picture:id=>ipcRenderer.invoke('pictures:open',id),
   pickImage:()=>ipcRenderer.send('pick-image'),
   onImage:fn=>listen('image',fn),
   saveImage:(name,format,data)=>ipcRenderer.invoke('save-image',name,format,data),

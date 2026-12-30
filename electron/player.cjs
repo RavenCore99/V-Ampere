@@ -24,7 +24,28 @@ class Player {
     Object.assign(this.state,patch);
     this.send('state',this.state);
   }
+  finishMix(){
+    if(!this.outgoing)return;
+    clearInterval(this.mixTimer);
+    this.outgoing.kill();
+    this.outgoing=null;
+    this.child?.stdin.write('mix 1\n');
+  }
+  startMix(seconds){
+    // Begin only when the incoming decoder has opened its stream.
+    let last=performance.now(), elapsed=0;
+    this.mixTimer=setInterval(()=>{
+      const now=performance.now();
+      if(!this.state.paused)elapsed+=now-last;
+      last=now;
+      const t=Math.min(1,elapsed/(seconds*1000));
+      if(t>=1)return this.finishMix();
+      this.outgoing.stdin.write('mix '+Math.cos(Math.PI*t/2)+'\n');
+      this.child.stdin.write('mix '+Math.sin(Math.PI*t/2)+'\n');
+    },20);
+  }
   close() {
+    this.finishMix();
     this.history?.finish();
     this.monitor.stop();
     this.latestFrame = null;
@@ -44,14 +65,23 @@ class Player {
     if (!this.autoHD || this.hd) this.child?.stdin.write(command);
   }
   play(item,options) {
+    const seconds=Number.isFinite(options?.crossfade) && this.audio && item.kind==='audio'
+      && this.child && !this.state.paused && this.state.path!==item.path
+      ? Math.min(12,options.crossfade,this.state.duration-this.state.position,item.duration/2) : 0;
+    const overlap=seconds>.15;
+    this.finishMix();
+    const previous=this.child;
+    if(overlap)this.child=null;
     this.close();
+    this.audio=item.kind==='audio';
+    if(overlap)this.outgoing=previous;
     const saved = this.history?.begin(item,options);
     let initial = true;
     let awaitingSeek = !!saved;
 
     const generation = ++this.generation;
     const child = this.child = spawn(join(__dirname,'../node_modules/.v-ampere/player'),
-      [item.path,String(this.state.volume),this.state.muted?'yes':'no',this.graph],
+      [item.path,String(this.state.volume),this.state.muted?'yes':'no',this.graph,...(overlap?['mix']:[])],
       {stdio:['pipe','pipe','inherit','pipe']});
     this.update({...trackDefaults,network:!!item.network,path:item.path,position:0,duration:item.duration,paused:false,ended:false,error:''});
     this.hd=false;
@@ -79,6 +109,7 @@ class Player {
         const [time,title] = line.slice(8).split('\t');
         this.state.chapters = [...this.state.chapters,{time:Number(time),title}];
       } else if (line === 'ended') {
+        this.finishMix();
         this.history?.finish(true);
         this.monitor.stop();
         this.child = null;
@@ -103,6 +134,7 @@ class Player {
         }
         const stats={sampleRate,channels,audioRate,videoRate,fps,drops};
         this.update({stats,aid,sid,audioDelay,subDelay,position,duration:duration||this.state.duration,paused:!!paused,volume,muted:!!muted});
+        if(initial && this.outgoing)this.startMix(seconds);
         if (initial && !item.network) {
           initial = false;
           const audio = select(this.state.tracks,'audio',saved?.audio,this.audioLanguage);
@@ -143,6 +175,8 @@ class Player {
     });
   }
   control(name,value) {
+    if(name==='seek')this.finishMix();
+    if(name==='toggle'||name==='mute')this.outgoing?.stdin.write(name+'\n');
     if (name === 'aid' || name === 'sid') {
       const type = name === 'aid' ? 'audio' : 'sub';
       if (name === 'sid' && value === 0) this.child?.stdin.write('sid no\n');
@@ -174,7 +208,10 @@ class Player {
     if (name === 'volume' || name === 'seek') {
       if (!Number.isFinite(value)) return;
       value = Math.max(0,Math.min(value,name==='volume'?100:this.state.duration));
-      if (name === 'volume') this.update({volume:value});
+      if (name === 'volume') {
+        this.update({volume:value});
+        this.outgoing?.stdin.write('volume '+value+'\n');
+      }
       this.child?.stdin.write(name+' '+value+'\n');
     } else if (name === 'toggle' || name === 'mute') {
       if (name === 'mute') this.update({muted:!this.state.muted});

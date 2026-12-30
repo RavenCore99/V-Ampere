@@ -20,10 +20,10 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
   const mesh = useRef<HTMLDivElement>(null);
   useEffect(()=>{
     let active=true;
-    setColors(palette());
+    if (!path || !art) setColors(palette());
     if (path && art) desktop?.artColors(path).then(data=>{
       if (active) setColors(palette(data));
-    }).catch(()=>{ /* A cover can disappear while the library is rescanning. */ });
+    }).catch(()=>{if(active)setColors(palette())});
     return ()=>{active=false;};
   },[path,art]);
 
@@ -31,8 +31,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
     if (!path) return;
     const root=mesh.current!.parentElement!;
     const heading=root.querySelector<HTMLElement>('.theater-heading')!;
-    const glow=root.querySelector<HTMLElement>('.player-light')!;
-    colors.forEach((color,i)=>glow.style.setProperty('--cover-'+i,color));
+    colors.forEach((color,i)=>root.style.setProperty('--cover-'+i,color));
     const value=parseInt(colors[0].slice(1),16);
     titleInk(heading,value>>16,value>>8&255,value&255);
   },[colors,path]);
@@ -53,6 +52,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
     const peaks=new Float32Array(3), levels=new Float32Array(3);
     let state=initialPlayback, stamp=0, frame=0, energy=0, scheduled=0;
     let releaseStart:number|undefined, lastFrame=0, phase=0, lastMeter=0;
+    let motion=1, from=1, rampStart=0, resuming=false;
     function stopMonitor() {
       for (const source of sources) source.stop();
       sources.clear();
@@ -65,6 +65,8 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       stopMonitor();
       cancelAnimationFrame(frame);
       releaseStart=undefined;
+      resuming=false;
+      motion=1;
       lastFrame=frame=energy=0;
       levels.fill(0);
       lastMeter=0;
@@ -81,13 +83,20 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       if (releaseStart!==undefined) return;
       if (!frame || reduced.matches || spectrum.hidden) return reset();
       stopMonitor();
+      from=motion;
+      resuming=false;
       releaseStart=performance.now();
       spectrum.setAttribute('data-release','');
     }
     function animate(now:number) {
       const dt=lastFrame ? Math.max(0,Math.min(.1,(now-lastFrame)/1000)) : 1/60;
       lastFrame=now;
-      const gain=releaseStart===undefined ? 1 : releaseGain(now-releaseStart);
+      if (releaseStart!==undefined) motion=from*releaseGain(now-releaseStart);
+      else if (resuming) {
+        motion=1-(1-from)*releaseGain((now-rampStart)*2);
+        if (motion>=1) resuming=false;
+      }
+      const gain=motion;
 
       // Freeze the last live samples during release. The silent monitor may
       // already have been destroyed, and repeated pause events must not restart it.
@@ -121,7 +130,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
           layer.style.transform='translate('+12*Math.cos(phase*.38+i)+'%,'+10*Math.sin(phase*.46+i)+'%) scale('+(1+pulse)+')';
         });
       }
-      if (!gain) {
+      if (!gain && !resuming) {
         spectrum.removeAttribute('data-release');
         frame=lastFrame=0;
         return;
@@ -138,13 +147,20 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       else if (!next.path || next.ended || next.paused) release();
       else if (Math.abs(next.position-state.position)>.55) reset();
       if (next.ended || next.error || next.path !== state.path || next.paused || next.muted || !next.volume || state.paused || state.muted || !state.volume)
-        spectrum.toggleAttribute('data-loading',Boolean(next.path && !next.ended && !next.paused && !next.muted && next.volume && !next.error));
+        spectrum.toggleAttribute('data-loading',Boolean(releaseStart===undefined && next.path && !next.ended && !next.paused && !next.muted && next.volume && !next.error));
       state=next;
       stamp=performance.now();
     });
     const offPCM=desktop.onPCM(({time,first,pcm})=>{
       if (!state.path || state.error || state.ended || state.paused || state.muted || !state.volume) return;
-      if (first || releaseStart!==undefined) reset();
+      if (releaseStart!==undefined) {
+        // The first fresh PCM block reverses even an unfinished deceleration.
+        from=motion;
+        rampStart=performance.now();
+        releaseStart=undefined;
+        resuming=true;
+        spectrum.removeAttribute('data-release');
+      } else if (first) reset();
       if (!ctx) {
         ctx=new AudioContext({sampleRate:24000});
         sink=ctx.createGain();
@@ -181,6 +197,6 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
     return ()=>{ offSeek(); offState(); offPCM(); reset(); void ctx?.close(); };
   },[]);
   return <div className="mesh" ref={mesh} aria-hidden="true" hidden={!path}>
-    {colors.map((color,i)=><i key={i} data-color={color} style={{backgroundImage:'radial-gradient(ellipse closest-side,'+color+', transparent)'}} />)}
+    {colors.map((color,i)=><i key={i} data-color={color} style={{backgroundImage:'radial-gradient(ellipse closest-side,var(--cover-'+i+'), transparent)'}} />)}
   </div>;
 }

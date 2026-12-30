@@ -34,7 +34,12 @@ app.whenReady().then(()=>{
     send('library',data);
     if (!data.scanning) history.notify();
   },report);
-  protocol.handle('ampart',({url})=>{
+  protocol.handle('ampart',async({url})=>{
+    const photo=/^ampart:\/\/pictures\/([a-f0-9-]+)$/.exec(url);
+    if(photo){
+      try {return await net.fetch(pathToFileURL(await gallery.file(photo[1])).href);}
+      catch {return new Response('',{status:404});}
+    }
     const file = /^ampart:\/\/cache\/([a-f0-9]{64}\.jpg)$/.exec(url);
     return file ? net.fetch(pathToFileURL(join(library.cache,file[1])).href) : new Response('',{status:404});
   });
@@ -81,6 +86,9 @@ app.whenReady().then(()=>{
   });
   const images = ['png','jpg','jpeg','webp','avif','bmp','gif','ico','apng','jfif'];
   const isImage = path=>images.includes(extname(path).slice(1).toLowerCase());
+  const gallery=require('./pictures.cjs').pictures(app,dialog,win,isImage);
+  handle('pictures:list',gallery.list);
+  handle('pictures:open',gallery.open);
   async function showImage(path) {
     const info = await stat(path);
     if (!info.isFile()) return false;
@@ -197,7 +205,7 @@ app.whenReady().then(()=>{
     }
     const queue = Array.isArray(options?.queue) && options.queue.includes(path)
       ? options.queue.filter(p=>library.items.has(p) || history.entries.some(row=>row.queue.includes(p))) : [];
-    player.play(item,{resume:options?.resume===true,queue});
+    player.play(item,{resume:options?.resume===true,queue,crossfade:options?.crossfade});
   });
   on('control',(name,value)=>{
     if (name==='stop') playRequest++;

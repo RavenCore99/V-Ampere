@@ -292,6 +292,7 @@ app.once('browser-window-created',(_,win)=>{
       const moveTop=y=>web.sendInputEvent({type:'mouseMove',x:600,y});
       moveTop(220);
       await wait(chrome+'.getBoundingClientRect().bottom<2');
+      assert.equal(await js('getComputedStyle(document.querySelector(".app > .backdrop")).display'),'none');
       await capture('audio-lit');
       moveTop(8);
       await wait(chrome+'.getBoundingClientRect().bottom>=43');
