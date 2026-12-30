@@ -77,3 +77,26 @@ export function TrackNotice({state}:{state:Playback}) {
     <Icon size={24} strokeWidth={1.8} aria-hidden="true"/><span>{notice.text}</span>
   </div>;
 }
+
+export function CinemaControls({state}:{state:Playback}) {
+  const chapter=state.chapters.findLastIndex(c=>c.time<=state.position+.01);
+  if(state.ended||state.error)return null;
+  return <div className="cinema-controls">
+    {(['audio','sub'] as const).map(kind=>{
+      const tracks=state.tracks.filter(t=>t.type===kind);
+      if(!tracks.length)return null;
+      const id=kind==='audio'?'aid':'sid';
+      const label=kind==='audio'?'Audio':'CC';
+      return <label key={kind}>{label}
+        <select aria-label={label+' de Cine'} value={state[id]} onChange={e=>desktop?.control(id,+e.target.value)}>
+          {kind==='sub'&&<option value={0}>Desactivados</option>}
+          {tracks.map(t=><option key={t.id} value={t.id}>{language(t.lang)} · {t.title||t.id}</option>)}
+        </select>
+      </label>;
+    })}
+    {!!state.chapters.length&&<select aria-label="Capítulo" value={chapter} onChange={e=>desktop?.control('seek',state.chapters[+e.target.value].time)}>
+      <option value={-1} disabled>Capítulos</option>
+      {state.chapters.map((c,i)=><option key={i} value={i}>{i+1} · {c.title||'Capítulo '+(i+1)}</option>)}
+    </select>}
+  </div>;
+}

@@ -127,10 +127,31 @@ app.once('browser-window-created',(_,win)=>{
       await wait('lib.items.length===2 && !lib.scanning');
       web.send('state',{...idle,path:audio,paused:false});
       await checkSweep('.spectrum[data-loading]');
+      const bands='Array.from(document.querySelectorAll(".spectrum meter"),m=>m.value)';
+      assert.deepEqual(await js('Array.from(document.querySelectorAll(".band-levels label"),l=>l.textContent)'),['Graves','Medios','Agudos']);
+      // Drive the real Web Audio FFT with isolated PCM. Inspect its output path
+      // during this test only, before any UI feedback sound is triggered.
+      await js(`window.monitorOutputs=[];
+        window.originalConnect=AudioNode.prototype.connect;
+        AudioNode.prototype.connect=function(target,...args) {
+          if(target===this.context.destination && this.context.sampleRate===24000)
+            monitorOutputs.push(this instanceof GainNode ? this.gain.value : -1);
+          return originalConnect.call(this,target,...args);
+        };void 0`);
+      for (const [band,hz] of [80,800,5000].entries()) {
+        const pcm=Int16Array.from({length:24000},(_,i)=>Math.round(8000*Math.sin(2*Math.PI*i*hz/24000)));
+        web.send('state',{...idle,path:audio,paused:false,position:0});
+        web.send('pcm',{time:0,first:true,pcm});
+        await wait(bands+'.every((n,i)=>i==='+band+' ? n>55 : n<35)');
+        web.send('seeking');
+        await wait(bands+'.every(n=>n===0)');
+      }
+      assert.deepEqual(await js('AudioNode.prototype.connect=originalConnect;monitorOutputs'),[0]);
+      console.log('PASS: 80 Hz, 800 Hz and 5 kHz via silent Web Audio analyser, seek reset');
       web.send('state',idle);
       await wait('!document.querySelector(".spectrum[data-loading]")');
       await capture('library');
-      await js('document.querySelectorAll("nav button")[1].click()');
+      await js('document.querySelector("[data-view=albums]").click()');
       await wait('document.querySelector(".media-tile img")?.naturalWidth>0');
       await js('document.querySelector(".media-tile").click()');
       await wait('document.querySelector(".library-header .artwork img")?.naturalWidth>0');
@@ -148,7 +169,7 @@ app.once('browser-window-created',(_,win)=>{
       }
       await click('Ajustes');
       const selectSetting=(index,value)=>js(`{
-        const field=document.querySelectorAll('.appearance-panel select')[${index}];
+        const field=document.querySelector(${index}?'[aria-label="Diseño del reproductor"]':'.appearance-panel select');
         field.value='${value}';field.dispatchEvent(new Event('change',{bubbles:true}));
       }`);
       assert.equal(await js('document.querySelector(".app").dataset.player'),'music');
@@ -157,7 +178,7 @@ app.once('browser-window-created',(_,win)=>{
       await selectSetting(1,'music');
       await wait('document.querySelector(".app").dataset.player==="music"');
       const railColors=new Set();
-      for(const skin of ['anime','retro','solaris','abyss','cyber']) {
+      for(const skin of ['anime','retro','solaris','abyss','nocturne','cyber']) {
         await js(`document.querySelector('input[value="${skin}"]').click()`);
         await wait(`document.querySelector('.app').dataset.skin==='${skin}'`);
         await js(`(async()=>{
@@ -165,7 +186,7 @@ app.once('browser-window-created',(_,win)=>{
           image.src=getComputedStyle(document.querySelector('.app')).getPropertyValue('--skin-wallpaper').split('"')[1];
           await image.decode();
           const keys=document.querySelectorAll('.app > .backdrop i');
-          if(keys.length!==2) throw Error('Missing light frames');
+          if(keys.length!==(${skin==='nocturne'?0:2})) throw Error('Missing light frames');
           for (const key of keys) {
             image.src=key.style.backgroundImage.split('"')[1];
             await image.decode();
@@ -232,7 +253,7 @@ app.once('browser-window-created',(_,win)=>{
       await js('document.querySelector(".feedback-settings input").click()');
       await wait('localStorage.getItem("amp-feedback-muted")==="true" && document.querySelector(".feedback-settings input[type=range]").disabled');
       await js('document.querySelector(".feedback-settings input").click()');
-      assert.equal(railColors.size,5);
+      assert.equal(railColors.size,6);
       await capture('settings');
       await click('Cerrar ajustes');
       await capture('music-album');
@@ -247,7 +268,7 @@ app.once('browser-window-created',(_,win)=>{
       await click('Detener');
       await wait('!last.path');
 
-      await js('document.querySelector("nav button").click()');
+      await js('document.querySelector("[data-view=tracks]").click()');
       await click('Maximizar');
       await wait('last.maximized');
       await click('Restaurar');
@@ -281,14 +302,15 @@ app.once('browser-window-created',(_,win)=>{
       const trace='document.querySelector(".spectrum canvas").toDataURL()';
       const wave=await js(trace);
       await delay(120);
-      assert(wave!==await js(trace),'Audio trace follows the live signal');
+      if (reducedMotion) assert.equal(await js('getComputedStyle(document.querySelector(".spectrum canvas")).display'),'none');
+      else assert(wave!==await js(trace),'Audio trace follows the live signal');
       assert(await js('document.querySelector(".theater-heading h1").hidden'));
       await click('Ajustes');
       await js('document.querySelector(".setting-row input[type=checkbox]").click()');
       await wait('!document.querySelector(".theater-heading h1").hidden');
       await click('Cerrar ajustes');
-      assert.notEqual(before,await js(mesh),'Audio mesh follows playback');
-      await wait('Array.from(document.querySelectorAll(".spectrum i")).some(i=>parseFloat(i.style.transform.slice(7))>.2)');
+      if (!reducedMotion) assert.notEqual(before,await js(mesh),'Audio mesh follows playback');
+      await wait(bands+'[1]>35');
       await click('Pantalla completa');
       await wait('last.fullscreen');
       await delay(350);
@@ -352,11 +374,13 @@ app.once('browser-window-created',(_,win)=>{
       await wait(energy+'>.12');
       const release='document.querySelector(".spectrum[data-release]")';
       await key(' ');
-      await wait(release);
-      const startEnergy=await js(energy);
-      await delay(950);
-      const halfway=await js(energy);
-      assert(halfway>0 && halfway<startEnergy,'Wave coasts after pause');
+      if (!reducedMotion) {
+        await wait(release);
+        const startEnergy=await js(energy);
+        await delay(950);
+        const halfway=await js(energy);
+        assert(halfway>0 && halfway<startEnergy,'Wave coasts after pause');
+      }
       await wait(energy+'===0');
       await wait('!'+release);
       const settled=await js(trace);
@@ -374,11 +398,13 @@ app.once('browser-window-created',(_,win)=>{
       await wait(energy+'>0.08');
       await click('Detener');
       await wait('!last.path');
-      await wait(release+'?.offsetWidth>0');
-      await delay(750);
-      assert(await js(energy+'>0 && '+release+'.style.opacity<1'),'Wave fades after stop');
+      if (!reducedMotion) {
+        await wait(release+'?.offsetWidth>0');
+        await delay(750);
+        assert(await js(energy+'>0 && '+release+'.style.opacity<1'),'Wave fades after stop');
+      }
       await wait('!'+release+' && '+energy+'===0');
-      await js('document.querySelectorAll("nav button")[2].click()');
+      await js('document.querySelector("[data-view=videos]").click()');
       await wait('document.querySelector(".video-thumb img")?.naturalWidth>0');
       await click('Reproducir Color');
       await wait('document.querySelector("#video-frame")?.width===480 && last.position>0.4');
@@ -554,14 +580,14 @@ app.once('browser-window-created',(_,win)=>{
       await wait('lib.items.length===3');
       fs.unlinkSync(extra);
       await wait('lib.items.length===2');
-      await js('document.querySelector("nav button").click()');
+      await js('document.querySelector("[data-view=tracks]").click()');
       const covers=['anime','retro','cyber','solaris','abyss'];
       for(let i=0;i<16;i++) execFileSync('ffmpeg',['-v','error','-i',audio,
         '-i',join(__dirname,'../assets/themes/'+covers[i%5]+'.webp'),'-map','0:a','-map','1:v',
         '-c:a','copy','-vf',i%2?'scale=240:-1':'crop=ih:ih,scale=240:240','-c:v','png','-disposition:v','attached_pic',
         '-metadata','album=Collection '+i,'-metadata','artist=Artist '+i,join(music,i+'.flac')]);
       await wait('lib.items.length===18 && !lib.scanning');
-      await js('document.querySelectorAll("nav button")[1].click()');
+      await js('document.querySelector("[data-view=albums]").click()');
       await wait('document.querySelectorAll(".albums-grid img").length>2');
       await capture('all-albums');
       assert(await js(`Array.from(document.querySelectorAll('.albums-grid img')).every(img=>{
@@ -571,7 +597,7 @@ app.once('browser-window-created',(_,win)=>{
       })`),'Uncropped album covers above the transport');
       await click('Página siguiente');
       await wait('document.querySelector(".pager span").textContent.startsWith("2 /")');
-      await js('document.querySelector("nav button").click()');
+      await js('document.querySelector("[data-view=tracks]").click()');
       await wait('document.querySelector(".track-info img")?.naturalWidth>0');
       await click('Página siguiente');
       await wait('document.querySelector(".pager span").textContent.startsWith("2 /")');
@@ -604,7 +630,7 @@ app.once('browser-window-created',(_,win)=>{
         count:metrics.length,peakMiB:Math.round(Math.max(...metrics.map(m=>m.rss))),
         meanCPU:(metrics.reduce((n,m)=>n+m.cpu,0)/metrics.length).toFixed(2)
       });
-      console.log('PASS: five wallpapers, album colors, system appearance, player layouts, title, feedback settings and shortcuts');
+      console.log('PASS: six wallpapers, album colors, system appearance, player layouts, title, feedback settings and shortcuts');
       console.log('PASS: audio FFT, EQ, export, light and dark, sidebar, XDG scan/watch, tags, album art, FLAC, controls, click/drag seek, 2h startup seek, ambient glow, MKV frames, thumbnail, mini, glass, resizing');
       await click('Cerrar');
     } catch(error) {

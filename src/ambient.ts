@@ -38,6 +38,17 @@ export function sample(width: number, height: number, rgba: Uint8Array, colors =
   return colors;
 }
 
+// Sparse luma grid independent of frame resolution. Keep highlights and saturated
+// sources intact while attenuating dim edge detail on a dark scene.
+export function sceneLight(width:number,height:number,rgba:Uint8Array) {
+  let sum=0;
+  for(let y=0;y<9;y++)for(let x=0;x<16;x++){
+    const i=4*(Math.floor((y+.5)*height/9)*width+Math.floor((x+.5)*width/16));
+    sum+=.2126*rgba[i]+.7152*rgba[i+1]+.0722*rgba[i+2];
+  }
+  return sum/(9*16*255);
+}
+
 export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElement, heading:HTMLElement,
   updateInk:(element:HTMLElement,r:number,g:number,b:number)=>void, transport:HTMLCanvasElement) {
   surface.width = cols;
@@ -73,7 +84,7 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
   let cursor = 0;
   const gain = new Float32Array(cols * rows);
   let previous: Float32Array | undefined, older: Float32Array | undefined;
-  let next = 0, last = 0;
+  let next = 0, last = 0, luminance = 0;
 
   // Sample the actual video where it overlaps the title, the halo elsewhere.
   const points: {frame:number; halo:number}[]=[];
@@ -157,14 +168,26 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
     frame(rgba: Uint8Array, resized: boolean) {
       const now = performance.now();
       if (resized) { latest = undefined; resize(); }
-      if (!resized && now < next) return;
+      const scene=sceneLight(video.width,video.height,rgba);
+      const cut=Math.abs(scene-luminance)>.22;
+      if (!resized && !cut && now < next) return;
+      luminance=scene;
       // Preserve fractional frame time at 50/60 fps without catching up after a pause.
       const interval = 1000 / 30;
-      next = now - next >= interval ? now + interval : next + interval;
+      next = cut || now - next >= interval ? now + interval : next + interval;
       latest=rgba;
       const current = sample(video.width, video.height, rgba, history[cursor]);
       cursor = (cursor+1)%history.length;
-      if (now - last > 100) previous = older = undefined;
+      let change=0;
+      for(let i=0;i<current.length;i+=3){
+        const peak=Math.max(current[i],current[i+1],current[i+2])/255;
+        const intensity=1-.72*(1-scene)*(1-peak)**2;
+        for(let c=i;c<i+3;c++){
+          current[c]*=intensity;
+          if(previous)change+=Math.abs(previous[c]-current[c]);
+        }
+      }
+      if (cut || resized || now-last>100 || change/current.length>55) previous=older=undefined;
       last = now;
       previous ??= current;
       older ??= current;
@@ -176,7 +199,7 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
     },
     reset() {
       previous = older = undefined;
-      next = 0;
+      next = luminance = 0;
       latest=undefined;
       ctx.clearRect(0, 0, cols, rows);
       strip.clearRect(0, 0, segments, 1);

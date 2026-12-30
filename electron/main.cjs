@@ -5,6 +5,7 @@ const {writeFile,readFile,stat} = require('node:fs/promises');
 const {Library} = require('./library.cjs');
 const {createExporter} = require('./export.cjs');
 const {Player} = require('./player.cjs');
+const {History} = require('./history.cjs');
 const {networkURL} = require('./network.cjs');
 
 app.setName('V-Ampere');
@@ -26,9 +27,13 @@ app.whenReady().then(()=>{
   web.setWindowOpenHandler(()=>({action:'deny'}));
   web.on('will-navigate',event=>event.preventDefault());
   const send = (channel,data) => { if (!web.isDestroyed()) web.send(channel,data); };
-  const player = new Player(send);
+  const history = new History(app.getPath('userData'),rows=>send('history',rows));
+  const player = new Player(send,history);
   const report = error=>player.update({error});
-  const library = new Library(app,data=>send('library',data),report);
+  const library = new Library(app,data=>{
+    send('library',data);
+    if (!data.scanning) history.notify();
+  },report);
   protocol.handle('ampart',({url})=>{
     const file = /^ampart:\/\/cache\/([a-f0-9]{64}\.jpg)$/.exec(url);
     return file ? net.fetch(pathToFileURL(join(library.cache,file[1])).href) : new Response('',{status:404});
@@ -97,18 +102,21 @@ app.whenReady().then(()=>{
     await writeFile(result.filePath,data);
     return true;
   });
+  let playRequest = 0;
   const open = async paths=>{
+    const request = ++playRequest;
     const photo = paths.find(isImage);
     if (photo && await showImage(photo)) {
       paths = paths.filter(path=>!isImage(path));
       if (!paths.length) return;
     }
     const first = await library.add(paths);
-    if (first) player.play(first);
+    if (first && request===playRequest) player.play(first);
   };
   let launch = process.argv.slice(2).filter(arg=>!arg.startsWith('-')).map(arg=>resolve(arg));
   on('ready',async()=>{
     library.notify(true);
+    history.notify();
     player.update({});
     const files = launch;
     launch = [];
@@ -123,6 +131,7 @@ app.whenReady().then(()=>{
     const path = networkURL(value);
     if (!path) return {ok:false,error:'Introduce una dirección HTTP o HTTPS válida.'};
     networkItem = {path,duration:0,network:true};
+    playRequest++;
     player.play(networkItem);
     return {ok:true};
   });
@@ -155,14 +164,45 @@ app.whenReady().then(()=>{
       savingFrame = false;
     }
   });
+  handle('preview',require('./preview.cjs')(player));
   on('drop',open);
   on('remove-folder',dir=>library.remove(dir));
-  on('play',path=>{
-    const item = path === networkItem?.path ? networkItem : library.items.get(path);
-    if (item) player.play(item);
-    else report('El archivo ya no está en la biblioteca.');
+  if (player.maxHeight>720) {
+    const [w,h] = win.getContentSize();
+    const scale = screen.getDisplayMatching(win.getBounds()).scaleFactor;
+    player.viewport(w*scale,h*scale);
+    on('viewport',(width,height)=>player.viewport(width,height));
+  }
+  on('languages',(audio,sub)=>{
+    if (typeof audio==='string' && typeof sub==='string') {
+      player.audioLanguage = audio;
+      player.subLanguage = sub;
+    }
   });
-  on('control',(name,value)=>player.control(name,value));
+  on('history:remove',(path,album)=>history.remove(path,album));
+  on('history:clear',()=>history.clear());
+  on('play',async(path,options)=>{
+    const request = ++playRequest;
+    if (networkItem && path===networkItem.path) return player.play(networkItem);
+    // Dropped files outside watched folders are not indexed on the next launch.
+    let item = library.items.get(path);
+    if (!item && history.entries.some(row=>row.path===path || row.queue.includes(path))) {
+      item = await library.enqueue(path,true);
+      library.notify(true);
+      if (request!==playRequest) return;
+    }
+    if (!item) {
+      history.notify();
+      return report('El archivo ya no está en la biblioteca.');
+    }
+    const queue = Array.isArray(options?.queue) && options.queue.includes(path)
+      ? options.queue.filter(p=>library.items.has(p) || history.entries.some(row=>row.queue.includes(p))) : [];
+    player.play(item,{resume:options?.resume===true,queue});
+  });
+  on('control',(name,value)=>{
+    if (name==='stop') playRequest++;
+    player.control(name,value);
+  });
   const sync = ()=>player.update({maximized:win.isMaximized(),pinned:win.isAlwaysOnTop(),fullscreen:win.isFullScreen()});
   for (const event of ['maximize','unmaximize','enter-full-screen','leave-full-screen','always-on-top-changed']) win.on(event,sync);
   let restore;
@@ -189,7 +229,7 @@ app.whenReady().then(()=>{
     event.preventDefault();
     exporter.cancel().then(()=>{ if (!win.isDestroyed()) win.close(); });
   });
-  win.on('closed',()=>{player.close();library.close();});
+  win.on('closed',()=>{playRequest++;player.close();library.close();});
   const dev = process.env.V_AMPERE_DEV_URL;
   if (dev && /^http:\/\/127\.0\.0\.1:\d+\/$/.test(dev)) return win.loadURL(dev);
   return win.loadFile(join(__dirname,'../dist/index.html'));

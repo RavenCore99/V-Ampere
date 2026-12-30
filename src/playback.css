@@ -1,0 +1,52 @@
+.home-shelves { flex:1; min-height:0; display:grid; grid-auto-rows:minmax(0,1fr); gap:clamp(8px,2vh,24px); container-type:size }
+.recent { display:grid; grid-template-rows:30px minmax(0,1fr); gap:6px; max-height:285px }
+.recent header,.recent header div { display:flex; align-items:center; gap:8px; font-size:12px; font-variant-numeric:tabular-nums }
+.recent header { justify-content:space-between }
+.recent h2 { margin:0; font-size:clamp(14px,1.6vw,20px); letter-spacing:-.025em }
+.recent button { background:none; color:inherit; border:0; padding:0 }
+.recent header button,.recent .recent-action { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--surface-raised) }
+.recent button:disabled { opacity:.6 }
+.recent-items { display:grid; gap:12px }
+.recent article { position:relative; min-height:0; min-width:0 }
+.recent .recent-play { width:100%; height:100%; display:grid; grid-template-rows:minmax(0,1fr) 22px 18px; align-items:end; text-align:left; font-size:14px }
+.recent-play span { position:relative; display:grid; place-items:center; height:100%; min-height:0; overflow:hidden; border-radius:var(--skin-radius); background:var(--surface-raised) }
+.recent-play img { position:absolute; width:100%; height:100%; object-fit:cover }
+.recent-play .recent-video { aspect-ratio:16/9; width:100%; height:auto; max-height:100%; align-self:start }
+.recent-cover { aspect-ratio:1; max-width:100% }
+.recent-cover img { object-fit:contain }
+.recent-play progress { position:absolute; bottom:0; width:100%; height:5px; accent-color:var(--accent) }
+.recent-play strong,.recent-play small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100% }
+.recent-play small { color:var(--muted); font-variant-numeric:tabular-nums }
+.recent .recent-action { position:absolute; right:6px; top:6px; background:#0d1023dc; color:white }
+.recent button:enabled:is(:hover,:focus-visible) { color:var(--accent) }
+@container (height < 310px) {
+  .recent .recent-play { grid-template-columns:32% minmax(0,1fr); grid-template-rows:1fr 1fr; column-gap:8px; padding-right:34px }
+  .recent-play .recent-video, .recent-play span { grid-row:1/3; width:100% }
+  .recent-play small { align-self:start }
+  .recent h2 { font-size:13px }
+}
+.cinema-controls { display:flex; align-items:center; justify-content:flex-end; gap:6px; min-width:0; margin-left:auto; pointer-events:auto; flex-wrap:wrap }
+.cinema-controls label,.cinema-controls select { font-size:12px; color:var(--text); background:var(--surface); border:none; text-shadow:none; border-radius:7px; padding:6px; max-width:clamp(90px,14vw,200px); overflow:hidden; text-overflow:ellipsis }
+.cinema-controls label { color:var(--accent); font-weight:600; display:flex; align-items:center; padding:0 0 0 8px }
+.cinema-controls label select { min-width:0; font-weight:400 }
+.cinema-controls:empty { display:none }
+.is-fullscreen:has(.cinema-controls:is(:hover,:focus-within)) { --overlay-opacity:1; --overlay-offset:0px }
+.timeline { position:relative }
+.timeline-hint { position:absolute; bottom:calc(100% + 6px); transform:translateX(-50%); pointer-events:none; z-index:5; padding:6px; width:max-content; max-width:180px; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; text-align:center; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.timeline-hint img { display:block; max-width:160px; margin:0 auto 5px; border-radius:4px }
+@media(max-height:230px){.timeline-hint img{display:none}}
+/* Leave the title overlay independent of the record label and visualizer. */
+.listening { display:none }
+@container (height >= 420px) and (width >= 380px) {
+  .audio-stage > .artwork { width:min(66cqw,55cqh,440px); translate:0 -10cqh }
+  .audio-stage .listening { position:absolute; bottom:18cqh; display:grid; justify-items:center; gap:2px; max-width:85%; padding:6px 16px; color:white; background:#07091cb8; border-radius:var(--skin-radius); pointer-events:none }
+  .listening > * { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .listening strong { font-size:clamp(15px,2.6cqh,23px); letter-spacing:-.02em }
+  .listening span { font-size:clamp(12px,1.8cqh,16px); color:#e0e2f4 }
+  .listening span:empty { display:none }
+  .is-fullscreen .audio-stage .listening { bottom:22cqh }
+}
+.app .player :focus-visible,.app .cinema-controls :focus-visible,.app .recent :focus-visible { outline:2px solid var(--text); outline-offset:2px }
+.app.lit .timeline time { font-variant-numeric:tabular-nums; font-weight:600 }
+.app.lit .player .play-button { background:var(--text); color:var(--surface) }
+.app.lit .player .play-button:hover { background:var(--accent); color:var(--surface) }

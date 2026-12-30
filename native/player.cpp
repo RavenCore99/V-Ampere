@@ -36,6 +36,16 @@ static double number(mpv_handle* mp, const char* key) {
 
 // Keep libmpv track IDs separate from the FFmpeg stream index used by the meter.
 static void list_tracks(mpv_handle* mp) {
+    int chapters = std::min(4096., number(mp, "chapter-list/count"));
+    for (int i = 0; i < chapters; ++i) {
+        auto prefix = "chapter-list/" + std::to_string(i) + "/";
+        char* raw = mpv_get_property_string(mp, (prefix+"title").c_str());
+        std::string title = raw ? raw : "";
+        mpv_free(raw);
+        for (char& c : title) if (static_cast<unsigned char>(c)<32) c=' ';
+        std::cout << "chapter " << number(mp,(prefix+"time").c_str()) << '\t'
+                  << title.substr(0,256) << std::endl;
+    }
     int count = number(mp, "track-list/count");
     for (int i = 0; i < count; ++i) {
         auto prefix = "track-list/" + std::to_string(i) + "/";
@@ -94,6 +104,19 @@ int main(int argc, char** argv) {
     int size[2] = {};
     bool ready = false, credit = true, dirty = false, running = true;
     int64_t next = 0;
+    int maxWidth = 1280, maxHeight = 720;
+    auto resize = [&]() {
+        const double w = number(mp, "dwidth"), h = number(mp, "dheight");
+        if (!(w > 0 && h > 0 && std::isfinite(w) && std::isfinite(h))) return;
+        const double scale = std::min({1., maxWidth/w, maxHeight/h});
+        const int width = std::clamp(int(std::round(w*scale)), 1, maxWidth);
+        const int height = std::clamp(int(std::round(h*scale)), 1, maxHeight);
+        if (width == size[0] && height == size[1]) return;
+        size[0] = width;
+        size[1] = height;
+        pixels.resize(width*height*4);
+        dirty = true; // Repaint even when paused, subject to the same frame credit.
+    };
     while (running) {
         pollfd input{STDIN_FILENO, POLLIN, 0};
         if (poll(&input, 1, 5) > 0) {
@@ -106,6 +129,16 @@ int main(int argc, char** argv) {
                 auto cmd = pending.substr(0, end);
                 pending.erase(0, end + 1);
                 if (cmd == "ack") { credit = true; continue; }
+                else if (cmd.starts_with("viewport ")) {
+                    int w, h;
+                    if (std::sscanf(cmd.c_str(), "viewport %d %d", &w, &h) == 2 &&
+                        w > 0 && w <= 3840 && h > 0 && h <= 2160) {
+                        maxWidth = w;
+                        maxHeight = h;
+                        if (ready) resize();
+                    }
+                    continue;
+                }
                 else if (cmd == "toggle") mpv_command_string(mp, "cycle pause");
                 else if (cmd == "mute") mpv_command_string(mp, "cycle mute");
                 else if (cmd.starts_with("aid ") || cmd.starts_with("sid ")) {
@@ -140,15 +173,8 @@ int main(int argc, char** argv) {
                 next = 0;
             }
             if (ev->event_id == MPV_EVENT_VIDEO_RECONFIG) {
-                double w = number(mp, "dwidth"), h = number(mp, "dheight");
-                if (w > 0 && h > 0) {
-                    // Bound CPU readback and IPC traffic, retaining the source aspect ratio.
-                    double scale = std::min({1., 1280./w, 720./h});
-                    size[0] = std::max(1, int(std::round(w*scale)));
-                    size[1] = std::max(1, int(std::round(h*scale)));
-                    pixels.resize(size[0]*size[1]*4);
-                    dirty = true;
-                }
+                resize();
+                dirty = true;
             }
             if (ev->event_id == MPV_EVENT_END_FILE) {
                 auto end = static_cast<mpv_event_end_file*>(ev->data);

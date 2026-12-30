@@ -1,7 +1,19 @@
-import { bandColors, bandForBin, measureBands, oscilloscope, releaseGain } from './waveform';
+import { measureBands, oscilloscope, releaseGain } from './waveform';
 import {useEffect, useRef, useState} from 'react';
 import {desktop, initialPlayback} from './desktop';
 import {palette,titleInk} from './colors';
+
+import './spectrum.css';
+
+export function AudioSpectrum({hidden}:{hidden:boolean}) {
+  return <div className="spectrum" hidden={hidden}>
+    <canvas width={1440} height={104} aria-hidden="true"/>
+    <div className="band-levels">
+      {['Graves','Medios','Agudos'].map(name=>
+        <label key={name}>{name}<meter min="0" max="100" value={0}/></label>)}
+    </div>
+  </div>;
+}
 
 export function AudioLight({path,art}:{path?:string;art?:string}) {
   const [colors,setColors] = useState(()=>palette());
@@ -32,24 +44,21 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
     const speaker=root.querySelector<HTMLElement>('.speaker')!;
     const spectrum=root.querySelector<HTMLElement>('.spectrum')!;
     const scope=oscilloscope(spectrum.querySelector('canvas')!);
-    const bars=Array.from(root.querySelectorAll<HTMLElement>('.spectrum i'));
+    const meters=Array.from(spectrum.querySelectorAll('meter'));
     const layers=Array.from(mesh.current!.children) as HTMLElement[];
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-    let ctx:AudioContext|undefined, analyser:AnalyserNode;
+    let ctx:AudioContext|undefined, analyser:AnalyserNode|undefined, sink:GainNode;
     const sources=new Set<AudioBufferSourceNode>();
     const signal=new Float32Array(1024), bins=new Uint8Array(512);
     const peaks=new Float32Array(3), levels=new Float32Array(3);
-    const heights=new Float32Array(bars.length);
-    const ranges=bars.map((bar,i)=>{
-      const first=Math.floor(512**(i/bars.length));
-      bar.style.setProperty('--band-color',bandColors[bandForBin(first)]);
-      return [first,Math.ceil(512**((i+1)/bars.length))];
-    });
     let state=initialPlayback, stamp=0, frame=0, energy=0, scheduled=0;
-    let releaseStart:number|undefined, lastFrame=0, phase=0;
+    let releaseStart:number|undefined, lastFrame=0, phase=0, lastMeter=0;
     function stopMonitor() {
       for (const source of sources) source.stop();
       sources.clear();
+      // A seek invalidates the analyser’s own rolling FFT and PCM windows.
+      analyser?.disconnect();
+      analyser=undefined;
       scheduled=0;
     }
     function reset() {
@@ -58,15 +67,15 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       releaseStart=undefined;
       lastFrame=frame=energy=0;
       levels.fill(0);
-      heights.fill(0);
+      lastMeter=0;
       spectrum.removeAttribute('data-release');
       spectrum.style.removeProperty('opacity');
-      scope.clear();
+      scope.paint(signal,0);
       speaker.style.setProperty('--energy','0');
       glow.style.removeProperty('--pulse');
       glow.style.removeProperty('--bass');
       glow.style.removeProperty('--treble');
-      bars.forEach(bar=>bar.style.transform='scaleY(.04)');
+      meters.forEach(meter=>meter.value=0);
     }
     function release() {
       if (releaseStart!==undefined) return;
@@ -82,7 +91,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       phase+=dt*gain;
       // Freeze the last live samples during release. The silent monitor may
       // already have been destroyed, and repeated pause events must not restart it.
-      if (releaseStart===undefined) {
+      if (analyser) {
         analyser.getFloatTimeDomainData(signal);
         analyser.getByteFrequencyData(bins);
         let sum=0;
@@ -91,11 +100,10 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
         energy+=(level-energy)*(1-Math.exp(-dt*(level>energy ? 48 : 10)));
         measureBands(bins,peaks);
         for(let i=0;i<3;i++) levels[i]+=(peaks[i]-levels[i])*(1-Math.exp(-dt*(peaks[i]>levels[i]?36:9)));
-        ranges.forEach(([from,to],i)=>{
-          let peak=0;
-          for(let j=from;j<to;j++) peak=Math.max(peak,bins[j]/255);
-          heights[i]+=(peak-heights[i])*(1-Math.exp(-dt*(peak>heights[i]?50:12)));
-        });
+      }
+      if (!gain || now-lastMeter>=(reduced.matches ? 250 : 50)) {
+        meters.forEach((meter,i)=>meter.value=Math.round(100*levels[i]*gain));
+        lastMeter=now;
       }
       speaker.style.setProperty('--energy',(energy*gain).toFixed(3));
       if (!reduced.matches) {
@@ -103,9 +111,8 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
         glow.style.setProperty('--bass',(levels[0]*gain).toFixed(2));
         glow.style.setProperty('--treble',(levels[2]*gain).toFixed(2));
         if (!spectrum.hidden && spectrum.offsetWidth) {
-          scope.paint(signal,levels,energy,phase,gain);
+          scope.paint(signal,gain);
           spectrum.style.opacity=state.path && !state.ended ? '1' : String(gain);
-          bars.forEach((bar,i)=>bar.style.transform='scaleY('+Math.max(.04,heights[i]*gain)+')');
         }
         layers.forEach((layer,i)=>{
           const pulse=gain*(energy*.25+levels[i%3]*.17);
@@ -125,25 +132,30 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
         spectrum.setAttribute('data-loading','');
     });
     const offState=desktop.onState(next=>{
-      if (next.error || next.muted || !next.volume) reset();
+      if (next.error || next.muted || !next.volume || (next.path && (next.path!==state.path || next.aid!==state.aid))) reset();
       else if (!next.path || next.ended || next.paused) release();
-      else if (state.path!==next.path || Math.abs(next.position-state.position)>.55) reset();
+      else if (Math.abs(next.position-state.position)>.55) reset();
       if (next.ended || next.error || next.path !== state.path || next.paused || next.muted || !next.volume || state.paused || state.muted || !state.volume)
         spectrum.toggleAttribute('data-loading',Boolean(next.path && !next.ended && !next.paused && !next.muted && next.volume && !next.error));
       state=next;
       stamp=performance.now();
     });
     const offPCM=desktop.onPCM(({time,first,pcm})=>{
-      if (!state.path || state.ended || state.paused || state.muted || !state.volume) return;
+      if (!state.path || state.error || state.ended || state.paused || state.muted || !state.volume) return;
       if (first || releaseStart!==undefined) reset();
       if (!ctx) {
         ctx=new AudioContext({sampleRate:24000});
+        sink=ctx.createGain();
+        sink.gain.value=0;
+        sink.connect(ctx.destination);
+      }
+      if (!analyser) {
         analyser=ctx.createAnalyser();
         analyser.fftSize=1024;
         analyser.smoothingTimeConstant=.35;
-        const sink=ctx.createGain();
-        sink.gain.value=0;
-        analyser.connect(sink).connect(ctx.destination);
+        analyser.minDecibels=-75;
+        analyser.maxDecibels=-10;
+        analyser.connect(sink);
       }
       if (ctx.state==='suspended') void ctx.resume();
       const delay=time-state.position-(performance.now()-stamp)/1000;

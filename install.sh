@@ -56,6 +56,7 @@ dependencies() {
   local packages=(gcc pkgconf mpv ffmpeg xdg-user-dirs desktop-file-utils gtk3 nss alsa-lib libxss mesa libcups)
   packages+=('nodejs>=22.12' npm)
   if [[ $mode != --local ]]; then packages+=(curl tar gzip); fi
+  if [[ $mode == remote ]]; then packages+=(git); fi
   local missing status=0
   missing=$(pacman -T "${packages[@]}") || status=$?
   if (( status == 127 )) && [[ -n $missing ]]; then
@@ -69,6 +70,14 @@ dependencies() {
 }
 
 fetch() {
+  # Resolve V1 once, then download an immutable archive even during a concurrent push.
+  local head
+  if [[ $mode == remote ]]; then
+    head=$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code https://github.com/RavenCore99/V-Ampere.git refs/heads/V1)
+    ref=${head%%$'\t'*}
+    [[ $ref =~ ^[0-9a-f]{40}$ ]] || fail 'Cannot resolve V1.'
+  fi
+  printf '%s\n' "$ref" > "$release/revision"
   curl -fLsS --retry 2 "https://codeload.github.com/RavenCore99/V-Ampere/tar.gz/$ref" |
     tar -xz --strip-components=1 -C "$release/source"
 }
@@ -130,6 +139,7 @@ install_app() {
   else
     printf '  ▶  100%%  V-Ampere  ·  Ready\n'
   fi
+  if [[ -s $release/revision ]]; then printf '  V1  %s\n' "$(cat "$release/revision")"; fi
   printf '  Open from Applications or %s/v-ampere\n\n' "$bin"
 }
 

@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import {nocturne,prepareNocturne} from './nocturne';
+import nightUrl from '../assets/themes/light/nocturne-atlas.webp';
 import expressionUrl from '../assets/themes/light/expression.webp';
 import plumeUrl from '../assets/themes/light/plume.webp';
 import type { Skin } from './appearance';
@@ -129,7 +131,7 @@ function portrait(ctx:Brush,parts:HTMLCanvasElement[],seconds:number) {
 }
 
 const regions = {
-  cyber:[0,0,1672,941], solaris:[0,0,1672,941], retro:[830,351,480,110],
+  nocturne:nocturne.region, cyber:[0,0,1672,941], solaris:[0,0,1672,941], retro:[830,351,480,110],
   abyss:[1320,0,352,373], anime:[1260,190,240,210],
 };
 
@@ -142,6 +144,11 @@ export function ThemeMotion({skin,paused}:{skin:Skin;paused:boolean}) {
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const sprite=new Image();
     const parts:HTMLCanvasElement[]=[];
+    let night:ReturnType<typeof prepareNocturne>|undefined;
+    if(skin==='nocturne'){
+      sprite.onload=()=>{night=prepareNocturne(sprite)};
+      sprite.src=nightUrl;
+    }
     if(skin==='anime') {
       sprite.onload=()=>parts.push(
         expressionPart(sprite,154,190,32,24,-.5),
@@ -152,16 +159,19 @@ export function ThemeMotion({skin,paused}:{skin:Skin;paused:boolean}) {
     }
     if(skin==='abyss') sprite.src=plumeUrl;
     let frame=0,last=-Infinity;
-    const duration=skin==='retro'?6:skin==='abyss'?7:12;
+    const duration=skin==='nocturne'?nocturne.duration:skin==='retro'?6:skin==='abyss'?7:12;
     function draw(now:number) {
       frame=requestAnimationFrame(draw);
-      if(now-last<1000/30-1) return;
-      last=now;
-      const seconds=now/1000%duration, p=tau*seconds/duration;
+      const fps=skin==='nocturne'?nocturne.fps:30;
+      const tick=Math.floor(now*fps/1000);
+      if(last===tick) return;
+      last=tick;
+      const seconds=(tick%Math.round(duration*fps))/fps, p=tau*seconds/duration;
       ctx.clearRect(0,0,width,height);
       ctx.save();
       ctx.translate(-x,-y);
-      if(skin==='retro') meter(ctx,p);
+      if(skin==='nocturne') night?.(ctx,seconds);
+      else if(skin==='retro') meter(ctx,p);
       else if(skin==='abyss') plume(ctx,p,sprite);
       else if(skin==='anime') portrait(ctx,parts,seconds);
       else ribbons(ctx,p,skin==='solaris');

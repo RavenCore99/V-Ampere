@@ -4,9 +4,15 @@ const {join} = require('node:path');
 
 const {Monitor,filterGraph} = require('./audio.cjs');
 
-const trackDefaults = {stats:undefined,tracks:[],aid:0,sid:0,audioDelay:0,subDelay:0,network:false,video:false};
+const {select} = require('./history.cjs');
+const trackDefaults = {chapters:[],stats:undefined,tracks:[],aid:0,sid:0,audioDelay:0,subDelay:0,network:false,video:false};
 class Player {
-  constructor(send) {
+  constructor(send,history) {
+    this.history = history;
+    const mode=process.env.V_AMPERE_VIDEO;
+    this.autoHD=!mode && process.env.XDG_SESSION_TYPE==='wayland';
+    this.maxHeight = mode==='2160' ? 2160 : mode==='1080' || this.autoHD ? 1080 : 720;
+    this.maxWidth = this.maxHeight*16/9;
     this.send = send;
     this.graph = '';
     this.monitor = new Monitor(send);
@@ -19,19 +25,39 @@ class Player {
     this.send('state',this.state);
   }
   close() {
+    this.history?.finish();
     this.monitor.stop();
     this.latestFrame = null;
     const child = this.child;
     this.child = null;
     if (child) child.kill();
   }
-  play(item) {
+  viewport(width,height) {
+    if (this.maxHeight===720 || !Number.isFinite(width) || !Number.isFinite(height)) return;
+    // A hidden stage still feeds the halo, but never needs more than the compatibility budget.
+    const visible = width>=1 && height>=1;
+    const w = visible ? Math.min(this.maxWidth,Math.round(width)) : 1280;
+    const h = visible ? Math.min(this.maxHeight,Math.round(height)) : 720;
+    const command = 'viewport '+w+' '+h+'\n';
+    if (command===this.viewportCommand) return;
+    this.viewportCommand = command;
+    if (!this.autoHD || this.hd) this.child?.stdin.write(command);
+  }
+  play(item,options) {
     this.close();
+    const saved = this.history?.begin(item,options);
+    let initial = true;
+    let awaitingSeek = !!saved;
+
     const generation = ++this.generation;
     const child = this.child = spawn(join(__dirname,'../node_modules/.v-ampere/player'),
       [item.path,String(this.state.volume),this.state.muted?'yes':'no',this.graph],
       {stdio:['pipe','pipe','inherit','pipe']});
     this.update({...trackDefaults,network:!!item.network,path:item.path,position:0,duration:item.duration,paused:false,ended:false,error:''});
+    this.hd=false;
+    let baselineDrops;
+    if (!this.autoHD && this.viewportCommand) child.stdin.write(this.viewportCommand);
+    if (saved) child.stdin.write('seek '+saved.position+'\n');
     const fail = () => {
       if (this.child !== child) return;
       this.close();
@@ -44,11 +70,16 @@ class Player {
     createInterface({input:child.stdout}).on('line',line=>{
       if (this.child !== child) return;
       if (line === 'seeking') {
+        awaitingSeek = false;
         this.monitor.stop();
         this.send('seeking');
       } else if (line === 'eq-error' || line === 'eq-ok') {
         this.send('eq-result',line === 'eq-ok');
+      } else if (line.startsWith('chapter ')) {
+        const [time,title] = line.slice(8).split('\t');
+        this.state.chapters = [...this.state.chapters,{time:Number(time),title}];
       } else if (line === 'ended') {
+        this.history?.finish(true);
         this.monitor.stop();
         this.child = null;
         this.update({ended:true,paused:true,position:this.state.duration});
@@ -58,8 +89,30 @@ class Player {
       } else if (line.startsWith('time ')) {
         const [,position,duration,paused,volume,muted,audioIndex,aid,sid,audioDelay,subDelay,
           sampleRate,channels,audioRate,videoRate,fps,drops] = line.split(' ').map(Number);
+        // Only raise the default budget for the measured cinema cadence.
+        // Leave high-rate, network and unknown sources on the compatible path.
+        if (this.autoHD && !item.network && this.viewportCommand && fps>=23.97 && fps<=24 && position>0) {
+          if (baselineDrops===undefined) {
+            this.hd=true;
+            baselineDrops=drops;
+            child.stdin.write(this.viewportCommand);
+          } else if (this.hd && drops-baselineDrops>=4) {
+            this.hd=false;
+            child.stdin.write('viewport 1280 720\n');
+          }
+        }
         const stats={sampleRate,channels,audioRate,videoRate,fps,drops};
         this.update({stats,aid,sid,audioDelay,subDelay,position,duration:duration||this.state.duration,paused:!!paused,volume,muted:!!muted});
+        if (initial && !item.network) {
+          initial = false;
+          const audio = select(this.state.tracks,'audio',saved?.audio,this.audioLanguage);
+          const sub = select(this.state.tracks,'sub',saved?.sub,this.subLanguage);
+          if (audio!==undefined && audio!==aid) this.control('aid',audio);
+          if (sub!==undefined && sub!==sid) this.control('sid',sub);
+        }
+        // Do not overwrite a saved position with mpv's pre-seek startup report.
+        if (awaitingSeek && Math.abs(position-saved.position)<2) awaitingSeek = false;
+        if (!awaitingSeek) this.history?.confirm(this.state);
         if (item.hasAudio) this.monitor.tick(this.state,this.graph,audioIndex);
       } else fail();
     });
@@ -76,8 +129,9 @@ class Player {
         if (!width) {
           width = packet.readUInt32LE();
           height = packet.readUInt32LE(4);
-          if (!width || !height || width>1280 || height>720) return fail();
-          packet = Buffer.alloc(width*height*4);
+          if (!width || !height || width>this.maxWidth || height>this.maxHeight) return fail();
+          // A dedicated backing store is completely filled before IPC.
+          packet = Buffer.allocUnsafeSlow(width*height*4);
         } else {
           this.latestFrame = {width,height,rgba:new Uint8Array(packet.buffer),generation};
           if (!this.state.video) this.update({video:true});

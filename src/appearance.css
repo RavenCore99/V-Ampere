@@ -111,7 +111,6 @@
   box-shadow: inset 0 1px #f9f8ef2b, inset 0 -1px #0a101651;
 }
 .app[data-skin="retro"] .navigation-label { font-family: var(--mono); }
-.app[data-skin="abyss"] .spectrum i { background: var(--accent); }
 .app[data-skin="solaris"] h1 { font-weight: 550; }
 
 .appearance-panel {
@@ -396,19 +395,7 @@
   .track-info .artwork { width:26px; height:26px; }
 }
 
-.audio-stage .spectrum {
-  width:min(82%,980px); height:min(13cqh,94px); bottom:1%;
-  gap:clamp(1px,.35vw,6px); pointer-events:none;
-  mask-image:linear-gradient(90deg,transparent,#000 10% 90%,transparent);
-}
-.audio-stage .spectrum i {
-  min-width:0; opacity:.45; height:84%; border-radius:1px;
-  background:linear-gradient(var(--accent),white 50%,var(--accent));
-  box-shadow:0 0 8px var(--accent);
-}
-.spectrum canvas { position:absolute; inset:0; width:100%; height:100%; filter:drop-shadow(0 0 4px var(--accent)); }
 .audio-stage > .artwork { width:min(64cqw,68cqh,440px); }
-.is-fullscreen .audio-stage .spectrum { bottom:min(10%,88px); height:min(10cqh,88px); }
 .is-fullscreen .audio-stage > .artwork { width:min(64cqw,55cqh,440px); }
 
 /* Keep the compact window's drag bar and fullscreen behavior unchanged. */
@@ -426,11 +413,6 @@
   @media (prefers-reduced-motion:no-preference) {
     .app[data-auto-title] .titlebar { transition:transform .18s ease-out,opacity .16s; }
   }
-}
-.app:not(.audio-lit) .spectrum:not([data-release]) { display:none; }
-.audio-stage .spectrum i {
-  background:linear-gradient(var(--band-color),white 50%,var(--band-color));
-  box-shadow:0 0 7px var(--band-color);
 }
 
 .track-settings { min-inline-size:0; margin:8px 0; border:var(--edge); border-radius:var(--skin-radius); }

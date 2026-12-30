@@ -16,7 +16,11 @@ Open **V-Ampere** from the desktop menu. Drag in files or folders, use **Ctrl+O*
 
 Open **Ajustes** in the title bar to choose a skin, follow the system color scheme, change the player layout, show the title over media or set interface sound volume. The default is Cyber-Prism with system colors, floating controls and the normal playback title hidden. Choose **Clásico** to restore the full-width transport. Each album uses its own cover palette when available.
 
-The five backgrounds combine ambient lighting with moving ribbons, meter bars, facial expressions, flowing fabric or volcanic smoke. Playback pauses the theme animation. In the audio theater, a live waveform and 72 spectrum bars follow the audio. Album pages adapt to available space and show the full cover, including widescreen art. The five-second launch sequence follows your current theme. Click or press a key to skip it. Reduced motion skips the intro and keeps the backgrounds static.
+**Inicio** shows unfinished local videos and recent music. Resume restores the confirmed audio and subtitle selections. **Empezar de nuevo** starts at zero. Music starts at the beginning, with the original queue for albums. **Ajustes → Borrar historial** clears the local history. Direct URLs stay out of history.
+
+In theater, use the **Audio**, **CC** and chapter menus when available. Set preferred languages in **Ajustes**. Hover over the timeline for the time, chapter title and a local preview where available.
+
+The six backgrounds include **Nocturno CRT**, a 12-second loop with moving raindrops, warm lamplight, CRT reflections and changing facial expressions. It also accompanies music. Video takes priority over theme animation. A single PCM waveform and three labelled meters follow the music. Album pages adapt to available space and show the full cover, including widescreen art. The five-second launch sequence follows your current theme. Click or press a key to skip it. Reduced motion skips the intro and keeps the backgrounds static.
 
 In **Ajustes → Fondo propio**, choose a JPEG, PNG or WebP. Use 2560 × 1440 (16:9) with the subject near the center. The background fills the window and crops at the edges. V-Ampere stores an optimized copy locally and adapts the light and dark interface palettes. Choosing a built-in theme removes the saved copy. During playback, album art and video edges drive the ambient lighting.
 
@@ -56,7 +60,7 @@ Use Node.js 22.12+, npm, g++, pkg-config, mpv, libmpv headers, ffprobe and FFmpe
 
 The [main process](electron/main.cjs) owns the frameless window, local file dialogs and library. [Chokidar and FFmpeg](electron/library.cjs) watch XDG and custom paths, probe streams, and cache covers and thumbnails. The sandboxed [renderer](src/main.tsx) receives typed data through a [preload bridge](electron/preload.cjs).
 
-[libmpv](native/player.cpp) decodes local files with automatic hardware decoding where available and software fallback. Audio stays in mpv. The embedded software render surface preserves aspect ratio with a 1280 × 720 ceiling. The renderer acknowledges each frame to bound queued pixel data. Higher resolution source files can play at this reduced presentation resolution.
+[libmpv](native/player.cpp) decodes local files with automatic hardware decoding where available and software fallback. Audio stays in mpv. The embedded software render surface preserves aspect ratio. On Wayland, local cinema-rate video (23.97–24 fps) can use up to 1920 × 1080, depending on viewport and dropped frames. Other rates use the 1280 × 720 compatibility path. Set `V_AMPERE_VIDEO=720` to force it. See [measurements and limits](docs/playback/README.md). The renderer acknowledges each frame to bound queued pixel data.
 
 The [lighting engine](docs/lighting/README.md) samples video edges and album covers. A bounded FFmpeg audio stream feeds a silent Web Audio analyser synchronized to mpv. The [converter](electron/export.cjs) runs separately from playback. See the [design studies](mockups/stitch/README.md) for the original references.
 

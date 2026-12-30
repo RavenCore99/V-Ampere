@@ -7,6 +7,7 @@ export const skins = {
   retro: 'Retro-Winamp 2099',
   anime: 'Midnight Anime Lo-Fi',
   solaris: 'Solaris Minimalist',
+  nocturne: 'Nocturno CRT',
   abyss: 'Abyssal Synthwave',
 };
 export type Skin = keyof typeof skins;

@@ -32,3 +32,18 @@
   .app:has(.show-theater) .sidebar { width: 54px; }
 }
 .workspace.show-theater.sidebar-open .sidebar-reveal { pointer-events:none; }
+
+.app[data-skin=nocturne] {
+  --skin-base:light-dark(#f4f2ff,#0d0d24);
+  --skin-field:light-dark(#e5e4fc,#242451);
+  --skin-ink:light-dark(#171639,#f2f2ff);
+  --skin-muted:light-dark(#434165,#c4c1e4);
+  --skin-line:light-dark(#a5a3c6,#454377);
+  --skin-accent:light-dark(#41329b,#c1b5ff);
+  --skin-position:right center;
+}
+[data-skin=nocturne] .theme-scene { left:auto; right:0; translate:0 -50% }
+.app[data-skin=nocturne].audio-lit > .backdrop { opacity:calc(var(--skin-image-opacity) * .65); z-index:-1; mix-blend-mode:soft-light }
+@media(prefers-reduced-motion:no-preference){
+  .app[data-skin=nocturne] > .backdrop { transition:opacity .55s ease }
+}

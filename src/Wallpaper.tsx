@@ -66,7 +66,7 @@ export function useWallpaper() {
 
 export function Backdrop({skin,paused=false}:{skin?:Skin;paused?:boolean}) {
   return <div className="backdrop" aria-hidden="true">
-    {skin && [1,2].map(index=><i key={skin+index} style={{
+    {skin && skin!=='nocturne' && [1,2].map(index=><i key={skin+index} style={{
       backgroundImage:`url("${frames['../assets/themes/light/'+skin+index+'.webp']}")`
     }}/>)}
     {skin && <ThemeMotion skin={skin} paused={paused}/>}

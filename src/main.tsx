@@ -1,8 +1,10 @@
-import {Images} from 'lucide-react';
+import {Home} from './Home';
+import {Images,House} from 'lucide-react';
 import {ImagePanel} from './ImagePanel';
 import type {Photo} from './desktop';
 import {MediaInfo} from './MediaInfo';
-import {TrackSettings, TrackNotice} from './Tracks';
+import {TimelineHint} from './TimelineHint';
+import {CinemaControls,TrackSettings, TrackNotice} from './Tracks';
 import { titleInk } from './colors';
 import { ambientLight } from './ambient';
 import {
@@ -15,12 +17,12 @@ import { type ComponentProps, type CSSProperties, type DragEvent, useEffect, use
 import { createRoot } from 'react-dom/client';
 import cover from '../assets/brand/cover.png';
 import logo from '../assets/brand/logo.png';
-import { basename, desktop, initialPlayback, type Library, type MediaItem, time } from './desktop';
+import { basename, desktop, initialPlayback, type HistoryEntry, type Library, type MediaItem, time } from './desktop';
 import { usePages } from './pages';
 import { skins, skinWallpaper, useAlbumColors, useAppearance, type ColorMode, type PlayerLayout, type Skin } from './appearance';
 import { FeedbackSettings, playSliderFeedback } from './feedback';
 import { usePlaybackShortcuts } from './shortcuts';
-import {AudioLight} from './AudioLight';
+import {AudioLight,AudioSpectrum} from './AudioLight';
 import {Equalizer} from './Equalizer';
 import {Export} from './Export';
 import {NetworkSource} from './NetworkSource';
@@ -31,9 +33,12 @@ import './phase3.css';
 import './appearance.css';
 import './interaction.css';
 
-type View = 'tracks' | 'albums' | 'videos' | 'theater';
+import './playback.css';
+
+type View = 'home' | 'tracks' | 'albums' | 'videos' | 'theater';
 type Loop = 'off' | 'all' | 'one';
 const views = {
+  home: { label: 'Inicio', icon: House },
   tracks: { label: 'Pistas', icon: Music2 },
   albums: { label: 'Álbumes', icon: Disc3 },
   videos: { label: 'Videos', icon: Film },
@@ -56,11 +61,16 @@ function Empty({ icon: Icon, title, children }: { icon: typeof Music2; title: st
   return <div className="empty"><span className="empty-icon"><Icon size={22} /></span><strong>{title}</strong>{children}</div>;
 }
 
+const albumOrder=(a:MediaItem,b:MediaItem)=>(a.disc??1)-(b.disc??1) || (a.track??0)-(b.track??0)
+  || a.path.localeCompare(b.path,'es',{numeric:true});
 const albumKey = (item: MediaItem) => JSON.stringify([item.album, item.artist]);
 
 function App() {
   const [library, setLibrary] = useState<Library>({ items: [], folders: [], scanning: false });
   const [playback, setPlayback] = useState(initialPlayback);
+  const [history,setHistory]=useState<HistoryEntry[]>([]);
+  const initialView=useRef(true);
+  const albumQueue=useRef<string[]>([]);
   const [view, setView] = useState<View>('tracks');
   const [query, setQuery] = useState('');
   const [album, setAlbum] = useState<string | null>(null);
@@ -84,6 +94,7 @@ function App() {
   const [shuffle, setShuffle] = useState(false);
   const [loop, setLoop] = useState<Loop>('off');
   const [dragging, setDragging] = useState(false);
+  const [hint,setHint]=useState<{seconds:number;x:number}>();
   const [scrubbing, setScrubbing] = useState<number | null>(null);
   const heading = useRef<HTMLDivElement>(null);
   const playerLight = useRef<HTMLCanvasElement>(null);
@@ -97,13 +108,29 @@ function App() {
     if (!desktop) return;
     const light = ambientLight(ambient.current!, canvas.current!, heading.current!, titleInk, playerLight.current!);
     let path = '';
+    const target=canvas.current!;
+    const api=desktop;
+    function measure(){
+      api.viewport(Math.ceil(target.clientWidth*devicePixelRatio),Math.ceil(target.clientHeight*devicePixelRatio));
+    }
+    const observer=new ResizeObserver(measure);
+    observer.observe(target);
+    window.addEventListener('resize',measure);
     const listeners = [
+      ()=>observer.disconnect(),
+      ()=>window.removeEventListener('resize',measure),
       light.dispose,
       desktop.onImage(file=>{setPhoto(file); setPanel('images');}),
       desktop.onSeeking(light.reset),
       desktop.onLibrary(setLibrary),
+      desktop.onHistory(entries=>{
+        setHistory(entries);
+        if(initialView.current && entries.length) setView('home');
+        initialView.current=false;
+      }),
       desktop.onState(state => {
         if (path !== state.path || state.error) light.reset();
+        if(state.path) initialView.current=false;
         path = state.path;
         setPlayback(state);
       }),
@@ -121,6 +148,7 @@ function App() {
         }
       }),
     ];
+    desktop.languages(localStorage.getItem('amp-audio')||'',localStorage.getItem('amp-sub')||'');
     desktop.ready();
     return () => listeners.forEach(dispose => dispose());
   }, []);
@@ -142,13 +170,14 @@ function App() {
       [item.title, item.artist, item.album, item.codec, basename(item.path)].join(' ').toLocaleLowerCase().includes(normalizedQuery)) : library.items;
     const tracks = filtered.filter(item => item.kind === 'audio');
     const videos = filtered.filter(item => item.kind === 'video');
-    return {tracks, videos, albums: Map.groupBy(tracks.filter(item => item.album), albumKey)};
+    return {tracks, videos, albums: Map.groupBy(tracks.filter(item => item.album).sort(albumOrder), albumKey)};
   }, [library.items, normalizedQuery]);
   const items = view === 'videos' ? videos : view === 'albums' ? albums.get(album ?? '') ?? [] : tracks;
   const availableQueue = queue.length ? queue : playback.path ? [playback.path] : [];
   const currentIndex = availableQueue.indexOf(playback.path);
 
   function switchView(destination: View) {
+    initialView.current=false;
     setSidebar(false);
     setView(destination);
     setAlbum(null);
@@ -156,9 +185,13 @@ function App() {
   }
 
   function play(item: MediaItem, context: MediaItem[] = []) {
-    if (context.length) setQueue(context.map(track => track.path));
+    if (context.length) {
+      const paths=context.map(track=>track.path);
+      albumQueue.current=view==='albums' && album ? paths : [];
+      setQueue(paths);
+    }
     if (item.kind === 'video') setView('theater');
-    desktop?.play(item.path);
+    desktop?.play(item.path,{queue:albumQueue.current.includes(item.path)?albumQueue.current:[]});
   }
 
   function add(item: MediaItem) {
@@ -196,6 +229,7 @@ function App() {
     if (isVideo) setView('theater');
     if (playback.path) setQueue(paths => paths.includes(playback.path) ? paths : [playback.path]);
     setScrubbing(null);
+    setHint(undefined);
   }, [playback.path, isVideo]);
 
   function toggle() {
@@ -281,7 +315,7 @@ function App() {
   const RepeatIcon = loop === 'one' ? Repeat1 : Repeat;
   const VolumeIcon = playback.muted || !playback.volume ? VolumeX : Volume2;
   const selectedAlbum = useMemo(() => album && view === 'albums'
-    ? library.items.filter(item => item.kind === 'audio' && albumKey(item) === album) : [], [library.items, album, view]);
+    ? library.items.filter(item => item.kind === 'audio' && albumKey(item) === album).sort(albumOrder) : [], [library.items, album, view]);
   const portrait = selectedAlbum.find(item => item.art) ?? selectedAlbum[0];
   const albumColors = useAlbumColors(portrait);
   const title = album && view === 'albums' ? portrait?.album ?? 'Álbumes' : views[view].label;
@@ -313,7 +347,7 @@ function App() {
     onDragLeave={() => { if (--dragDepth.current <= 0) { dragDepth.current = 0; setDragging(false); } }}
     onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
     onDrop={onDrop}>
-    <Backdrop skin={animatedSkin} paused={!!lit}/>
+    <Backdrop skin={animatedSkin} paused={!!lit && (isVideo || animatedSkin!=='nocturne')}/>
     <Launch skin={animatedSkin}/>
     <header className="titlebar" onDoubleClick={() => desktop?.action('maximize')}>
       <div className="wordmark"><img src={logo} alt="" /><span>V–AMPERE</span></div>
@@ -349,6 +383,18 @@ function App() {
         </select>
       </label>
       <TrackSettings state={playback}/>
+      {(['audio','sub'] as const).map(kind=><label className="setting-row" key={kind}>
+        {kind==='audio'?'Audio preferido':'Subtítulos preferidos'}
+        <select defaultValue={localStorage.getItem('amp-'+kind)||''} onChange={e=>{
+          localStorage.setItem('amp-'+kind,e.target.value);
+          desktop?.languages(localStorage.getItem('amp-audio')||'',localStorage.getItem('amp-sub')||'');
+        }}>
+          <option value="">Automático</option>
+          {kind==='sub'&&<option value="no">Desactivados</option>}
+          {Object.entries({spa:'Español',jpn:'Japonés',eng:'Inglés',por:'Portugués',fra:'Francés',deu:'Alemán',kor:'Coreano',zho:'Chino'}).map(([code,name])=><option key={code} value={code}>{name}</option>)}
+        </select>
+      </label>)}
+      <button className="text-button secondary" disabled={!history.length} onClick={()=>desktop?.clearHistory()}>Borrar historial</button>
       <fieldset className="skin-selector">
         <legend>Tema visual</legend>
         {(Object.keys(skins) as Skin[]).map(id => <label key={id} style={{ '--wallpaper': skinWallpaper(id) } as CSSProperties}>
@@ -369,7 +415,7 @@ function App() {
       {wallpaper.error && <p role="alert">{wallpaper.error}</p>}
       {wallpaper.custom && <button className="text-button" onClick={()=>void wallpaper.choose()} disabled={wallpaper.busy}>Quitar fondo</button>}
       <label className="setting-row">Diseño del reproductor
-        <select value={layout} onChange={event => appearance.setLayout(event.target.value as PlayerLayout)}>
+        <select aria-label="Diseño del reproductor" value={layout} onChange={event => appearance.setLayout(event.target.value as PlayerLayout)}>
           <option value="classic">Clásico</option>
           <option value="music">Inspirado en Apple Music</option>
         </select>
@@ -398,7 +444,7 @@ function App() {
           <nav aria-label="Biblioteca">
             {(Object.keys(views) as View[]).map(destination => {
               const { label, icon: Icon } = views[destination];
-              return <button key={destination} aria-current={view === destination ? 'page' : undefined} onClick={() => switchView(destination)}><Icon size={16} /><span>{label}</span></button>;
+              return <button key={destination} data-view={destination} aria-current={view === destination ? 'page' : undefined} onClick={() => switchView(destination)}><Icon size={16} /><span>{label}</span></button>;
             })}
             <button aria-label="Imágenes" title="Imágenes" onClick={()=>setPanel('images')}><Images size={16}/><span>Imágenes</span></button>
           </nav>
@@ -422,7 +468,7 @@ function App() {
             {album && view === 'albums' && <button className="back-link" onClick={() => setAlbum(null)}>‹ Álbumes</button>}
             <h1>{title}</h1>
             {portrait?.artist && <span className="album-artist">{portrait.artist}</span>}
-            <span className="collection-count">{count} {countLabel}</span>
+            <span className="collection-count">{view==='home'?history.length+' recientes':count+' '+countLabel}</span>
           </div>
           <label className="search">
             <Search size={16} /><input ref={search} type="search" aria-label="Buscar en la biblioteca" value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar en la biblioteca" />
@@ -454,8 +500,15 @@ function App() {
           <button className="text-button quiet" onClick={() => desktop?.open(true)}><FolderPlus size={15} />Añadir carpeta</button>
         </div>}
 
-        <div className="page-area" ref={pages.area}>
-        {!library.items.length && (library.scanning || (!query && view==='tracks')) ? null : view === 'albums' && album === null ? (
+        {view==='home' && <Home entries={history.filter(item=>[item.title,item.artist,item.album].join(' ').toLocaleLowerCase().includes(normalizedQuery))} play={(item,resume)=>{
+          const paths=item.queue.length?item.queue:[item.path];
+          albumQueue.current=item.queue;
+          setQueue(paths);
+          desktop?.play(paths[0],{resume,queue:item.queue});
+          switchView('theater');
+        }}/>}
+        <div className="page-area" hidden={view==='home'} ref={pages.area}>
+        {view==='home' || !library.items.length && (library.scanning || (!query && view==='tracks')) ? null : view === 'albums' && album === null ? (
           albums.size ? <div className="media-grid albums-grid">{Array.from(albums).slice(pages.start,pages.end).map(([key, group]) => <button className="media-tile" title={[group[0].album,group[0].artist].filter(Boolean).join(" · ")} key={key} onClick={() => setAlbum(key)}>
             <Artwork item={group.find(item => item.art) ?? group[0]} /><strong>{group[0].album}</strong><span>{group[0].artist || (group.length === 1 ? '1 pista' : `${group.length} pistas`)}</span>
           </button>)}</div> : <Empty icon={Disc3} title={query ? 'No hay álbumes que coincidan' : 'Aún no hay álbumes'} />
@@ -489,15 +542,17 @@ function App() {
       <main className="theater-view" hidden={!showTheater}>
         <div className="theater-heading" ref={heading}>
           <h1 hidden={hideTitle && !playback.fullscreen && !!playback.path}>{activeTitle}</h1>
+          {isVideo&&<CinemaControls state={playback}/>}
           {!playback.fullscreen && <IconButton label="Pantalla completa" onClick={() => desktop?.action('fullscreen')}><Maximize size={18} /></IconButton>}
         </div>
         <div className={`media-stage ${isVideo ? 'video-stage' : 'audio-stage'}`} onDoubleClick={event => {
           if (event.button === 0) desktop?.action('fullscreen');
         }}>
-          <div className="spectrum" hidden={isVideo} aria-hidden="true">
-            <canvas width={1440} height={144}/>
-            {Array.from({length:72},(_,i)=><i key={i}/>)}
-          </div>
+          <AudioSpectrum hidden={isVideo}/>
+          {!isVideo && playback.path && <div className="listening">
+            <strong>{activeTitle}</strong>
+            <span>{[active?.artist,active?.album].filter(Boolean).join(' · ')}</span>
+          </div>}
           <canvas id="video-frame" ref={canvas} hidden={!isVideo} aria-label="Video en reproducción" />
           {!isVideo && (playback.path ? <Artwork item={active} /> : <Empty icon={Clapperboard} title="Sin reproducción"><button className="text-button primary" onClick={() => desktop?.open(false)}><FolderOpen size={16} />Abrir archivo</button></Empty>)}
         </div>
@@ -542,6 +597,7 @@ function App() {
           <IconButton label={`Repetición: ${loop === 'off' ? 'desactivada' : loop === 'all' ? 'toda la cola' : 'una pista'}`} aria-pressed={loop !== 'off'} onClick={cycleLoop}><RepeatIcon size={17} /></IconButton>
         </div>
         <div className="timeline">
+          {hint&&displayDuration>0&&<TimelineHint state={playback} {...hint}/>}
           <time>{time(position)}</time>
           <Slider label="Posición de reproducción" min={0} max={displayDuration || 1} step={0.1} value={Math.min(position, displayDuration)} fill={displayDuration ? position / displayDuration * 100 : 0} disabled={!displayDuration}
             onPointerDown={event => {
@@ -551,7 +607,10 @@ function App() {
               event.currentTarget.setPointerCapture(event.pointerId);
               setScrubbing(pointerTime(event));
             }}
+            onPointerLeave={()=>setHint(undefined)}
             onPointerMove={event => {
+              const parent=event.currentTarget.parentElement!.getBoundingClientRect();
+              setHint({seconds:pointerTime(event),x:Math.min(innerWidth-100,Math.max(100,event.clientX))-parent.left});
               if (event.currentTarget.hasPointerCapture(event.pointerId)) setScrubbing(pointerTime(event));
             }}
             onChange={event => seek(+event.target.value)}

@@ -10,7 +10,7 @@ Approve missing packages if pacman asks. Only this step uses sudo.
 
 Wait for **100%** and open **V-Ampere** from Applications.
 
-Run the same command to update.
+Run the same command to update. The installer resolves the tip of `V1` with Git, downloads that exact archive and prints its commit ID when the update succeeds. It keeps that ID in `~/.local/share/v-ampere/current/../revision`. If the download or build fails, the launcher keeps the previous release.
 
 The command executes the public V1 installer. Use it only if you trust this repository.
 

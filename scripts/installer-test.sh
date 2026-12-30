@@ -19,9 +19,16 @@ cat > "$root/mock/sudo" <<'MOCK'
 #!/bin/bash
 [[ -t 0 && $* == 'pacman -S --needed nodejs mpv' ]]
 MOCK
+export TEST_HEAD=0123456789abcdef0123456789abcdef01234567
+cat > "$root/mock/git" <<'MOCK'
+#!/bin/bash
+[[ $1 == ls-remote && ${!#} == refs/heads/V1 ]] || exit 1
+printf '%s\trefs/heads/V1\n' "$TEST_HEAD"
+MOCK
 cat > "$root/mock/curl" <<'MOCK'
 #!/bin/bash
 [[ -z ${BROKEN:-} ]] || exit 1
+[[ ${!#} == "https://codeload.github.com/RavenCore99/V-Ampere/tar.gz/$TEST_HEAD" ]] || exit 2
 tar czf - --files-from /dev/null
 MOCK
 cat > "$root/mock/npm" <<'MOCK'
@@ -50,6 +57,8 @@ desktop-file-validate "$XDG_DATA_HOME/applications/v-ampere.desktop"
 "$XDG_BIN_HOME/v-ampere"
 base=$XDG_DATA_HOME/v-ampere
 current=$(readlink "$base/current")
+grep -qx "$TEST_HEAD" "$current/../revision"
+grep -q "$TEST_HEAD" "$root/tty"
 if BROKEN=1 NO_COLOR=1 script -qec 'cat install.sh | bash' /dev/null >"$root/failure"; then exit 1; fi
 grep -q '×  Download V1' "$root/failure"
 ! grep -q '⠋' "$root/failure"

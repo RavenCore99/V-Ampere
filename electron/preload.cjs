@@ -10,6 +10,8 @@ function listen(channel, fn) {
   return () => ipcRenderer.removeListener(channel,listener);
 }
 contextBridge.exposeInMainWorld('amp',{
+  viewport:(w,h)=>ipcRenderer.send('viewport',w,h),
+  preview:(path,seconds)=>ipcRenderer.invoke('preview',path,seconds),
   pickImage:()=>ipcRenderer.send('pick-image'),
   onImage:fn=>listen('image',fn),
   saveImage:(name,format,data)=>ipcRenderer.invoke('save-image',name,format,data),
@@ -30,7 +32,11 @@ contextBridge.exposeInMainWorld('amp',{
   action:name=>ipcRenderer.send('action',name),
   drop:files=>ipcRenderer.send('drop',Array.from(files,file=>webUtils.getPathForFile(file))),
   removeFolder:path=>ipcRenderer.send('remove-folder',path),
-  play:path=>ipcRenderer.send('play',path),
+  play:(path,options)=>ipcRenderer.send('play',path,options),
+  onHistory:fn=>listen('history',fn),
+  removeHistory:(path,album)=>ipcRenderer.send('history:remove',path,album),
+  clearHistory:()=>ipcRenderer.send('history:clear'),
+  languages:(audio,sub)=>ipcRenderer.send('languages',audio,sub),
   control:(name,value)=>ipcRenderer.send('control',name,value),
   onLibrary:fn=>listen('library',fn),
   onState:fn=>listen('state',fn),

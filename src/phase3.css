@@ -9,8 +9,6 @@
 .app.lit .audio-stage { background:transparent; border:0; }
 .audio-stage > .artwork { box-shadow:0 15px 42px #05061650; }
 .audio-stage > .artwork img { object-fit:contain; }
-.spectrum { position:absolute; bottom:3%; display:flex; align-items:center; gap:3px; height:9%; width:min(42%,280px); }
-.spectrum i { flex:1; height:100%; border-radius:3px; background:#fff; box-shadow:0 0 3px #0d0d2480; transform:scaleY(.04); }
 .speaker svg { overflow:visible; }
 @media (prefers-reduced-motion:no-preference) {
   .speaker svg path { transform-origin:left center; transition: transform 70ms linear; }
@@ -105,7 +103,6 @@
   --overlay-offset:0px;
 }
 .is-fullscreen :is(.player,.theater-heading) { opacity:var(--overlay-opacity); }
-.is-fullscreen .spectrum { bottom:max(3%,88px); }
 @media (prefers-reduced-motion:no-preference) {
   .is-fullscreen :is(.player,.theater-heading) { transition:opacity .23s ease; }
   .is-fullscreen .player > *, .is-fullscreen .theater-heading h1 { transition:transform .23s ease; }
