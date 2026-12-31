@@ -253,6 +253,16 @@ int main(int argc, char** argv) {
                     auto space = cmd.find(' ');
                     mpv_set_property_string(mp, cmd.substr(0,space).c_str(), cmd.c_str()+space+1);
                 }
+                else if (cmd.starts_with("adjust audio-delay ") || cmd.starts_with("adjust sub-delay ")) {
+                    const auto space=cmd.find(' ',7);
+                    const auto property=cmd.substr(7,space-7);
+                    const auto change=cmd.substr(space+1);
+                    if(change=="0.05" || change=="-0.05"){
+                        const double current=number(mp,property.c_str());
+                        double value=std::clamp(std::round((current+std::stod(change))*1000)/1000,-10.,10.);
+                        mpv_set_property(mp,property.c_str(),MPV_FORMAT_DOUBLE,&value);
+                    }
+                }
                 else if (cmd == "frame-step") mpv_command_string(mp, "frame-step");
                 else if (cmd.starts_with("eq ")) {
                     std::string af = filters(cmd.substr(3));

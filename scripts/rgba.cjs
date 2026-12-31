@@ -46,6 +46,10 @@ async function run(){
     assert(!player.monitor.process);
     player.control('equalizer',{enabled:true,preamp:-6,bands:Array(10).fill({hz:800,gain:0,q:1})});
     await wait(()=>level>.04 && level<.05);
+    for(let i=0;i<2;i++)player.control('stepAudioDelay',.05);
+    await wait(()=>player.state.audioDelay===.1);
+    for(let i=0;i<2;i++)player.control('stepAudioDelay',-.05);
+    await wait(()=>player.state.audioDelay===0);
     player.control('toggle');
     await wait(()=>player.state.paused);
     player.viewport(640,360);

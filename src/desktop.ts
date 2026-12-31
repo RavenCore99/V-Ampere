@@ -101,7 +101,7 @@ interface Desktop {
   removeHistory(path: string, album: boolean): void;
   clearHistory(): void;
   languages(audio: string, sub: string): void;
-  control(name: 'ack' | 'aid' | 'sid' | 'audioDelay' | 'subDelay' | 'frame-step' | 'toggle' | 'stop' | 'seek' | 'volume' | 'mute', value?: number): void;
+  control(name: 'ack' | 'aid' | 'sid' | 'audioDelay' | 'subDelay' | 'stepAudioDelay' | 'stepSubDelay' | 'frame-step' | 'toggle' | 'stop' | 'seek' | 'volume' | 'mute', value?: number): void;
   ready(): void;
   onLibrary(callback: (library: Library) => void): () => void;
   onState(callback: (playback: Playback) => void): () => void;

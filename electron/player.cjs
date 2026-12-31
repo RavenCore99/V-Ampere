@@ -289,6 +289,12 @@ class Player {
         this.child?.stdin.write(name+' '+value+'\n');
       return;
     }
+    if(name==='stepAudioDelay' || name==='stepSubDelay'){
+      if(value!==.05 && value!==-.05)return;
+      const property=name==='stepAudioDelay'?'audio-delay':'sub-delay';
+      this.child?.stdin.write('adjust '+property+' '+value+'\n');
+      return;
+    }
     if (name === 'audioDelay' || name === 'subDelay') {
       if (!Number.isFinite(value)) return;
       const seconds=Math.round(Math.max(-10,Math.min(10,value))*1000)/1000;

@@ -78,8 +78,8 @@ export function usePlaybackShortcuts(actions: Actions) {
           }; break;
           case 'j': case 'k': case 'g': case 'h': action = () => {
             actions.revealCinema();
-            const delay=key==='j'||key==='k'?'audioDelay':'subDelay';
-            desktop?.control(delay,actions.playback[delay]+(key==='j'||key==='g'?-.05:.05));
+            const delay=key==='j'||key==='k'?'stepAudioDelay':'stepSubDelay';
+            desktop?.control(delay,key==='j'||key==='g'?-.05:.05);
           }; break;
           case 'pageup': case 'pagedown': action=()=>{
             const {chapters,position}=actions.playback;
