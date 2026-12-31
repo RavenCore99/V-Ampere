@@ -55,12 +55,12 @@ To temporarily bypass the trial, close V-Ampere and run `V_AMPERE_TEXTURE=0 ~/.l
 
 ### Compare both routes on the laptop
 
-Close V-Ampere. From the default test installation, run the following as the same user.
+Close V-Ampere. The standard installation includes a local comparison of the original RGBA pipe and the optimized shared-memory route. Both use the same clip, canvas and decoder. Run it as the same user.
 
 ```bash
 bash ~/.local/share/v-ampere/current/scripts/check-performance.sh
 ```
 
-Keep the window visible and at the same size. The quick check runs three pairs of synthetic H.264 1080p60 clips. Add `full` for the sustained protocol with 30 seconds of warm-up and 120 seconds of measurement per route and pair. Allow about 16 minutes and 1 GB of temporary storage for that run. Record AC and battery runs separately.
+Keep the window visible and at the same size. The quick check runs three pairs of synthetic H.264 1080p60 clips. Add `full` for the sustained protocol with 30 seconds of warm-up and 120 seconds of measurement per route and pair. Allow about 16 minutes and 1 GB of temporary storage for that run. Record AC and battery runs separately. The optional experimental build also accepts `quick texture` or `full texture` to compare the optimized RGBA path against DMA-BUF. The standard test requires no EGL helper.
 
-The command prints the local report folder under `~/.local/state/v-ampere/` or `$XDG_STATE_HOME/v-ampere/`. The summary compares aggregate CPU, drawing cadence, drops and frame intervals. The JSONL also contains per-process memory at startup, after warm-up and at the end. The diagnostic uses its own temporary profile, generates test media and sends no reports. Only compare complete pairs. A missing DMA-BUF route ends the test without counting software recovery as accelerated playback.
+The command prints the local report folder under `~/.local/state/v-ampere/` or `$XDG_STATE_HOME/v-ampere/`. The summary compares aggregate CPU, drawing cadence, drops and frame intervals. The JSONL also contains per-process memory at startup, after warm-up and at the end. The diagnostic uses its own temporary profile, generates test media and sends no reports. Only compare complete pairs. A missing candidate ends the test without counting recovery as a valid comparison.

@@ -1,11 +1,11 @@
 import { measureBands, driveBand, audioOrb, releaseGain } from './waveform';
-import {useEffect, useRef, useState} from 'react';
+import {memo, useEffect, useRef, useState} from 'react';
 import {desktop, initialPlayback} from './desktop';
 import {palette,titleInk} from './colors';
 
 import './spectrum.css';
 
-export function AudioSpectrum({hidden}:{hidden:boolean}) {
+export const AudioSpectrum=memo(function AudioSpectrum({hidden}:{hidden:boolean}) {
   return <div className="spectrum" hidden={hidden}>
     <canvas width={1440} height={104} aria-hidden="true"/>
     <div className="band-levels">
@@ -13,9 +13,9 @@ export function AudioSpectrum({hidden}:{hidden:boolean}) {
         <label key={name}>{name}<meter min="0" max="100" value={0}/></label>)}
     </div>
   </div>;
-}
+});
 
-export function AudioLight({path,art}:{path?:string;art?:string}) {
+export const AudioLight=memo(function AudioLight({path,art}:{path?:string;art?:string}) {
   const [colors,setColors] = useState(()=>palette());
   const mesh = useRef<HTMLDivElement>(null);
   useEffect(()=>{
@@ -51,6 +51,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
     const signal=new Float32Array(1024), bins=new Uint8Array(512);
     const peaks=new Float32Array(3), levels=new Float32Array(3);
     let state=initialPlayback, stamp=0, frame=0, energy=0, scheduled=0;
+    let videoLevel:number|undefined;
     let releaseStart:number|undefined, lastFrame=0, phase=0, lastMeter=0;
     let motion=1, from=1, rampStart=0, resuming=false;
     function stopMonitor() {
@@ -62,6 +63,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       scheduled=0;
     }
     function reset() {
+      videoLevel=undefined;
       stopMonitor();
       cancelAnimationFrame(frame);
       releaseStart=undefined;
@@ -100,13 +102,25 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
 
       // Freeze the last live samples during release. The silent monitor may
       // already have been destroyed, and repeated pause events must not restart it.
+      if(videoLevel!==undefined){
+        const level=Math.min(1,videoLevel*8*state.volume/100);
+        energy+=(level-energy)*(1-Math.exp(-dt*(level>energy ? 48 : 10)));
+        speaker.style.setProperty('--energy',energy.toFixed(3));
+        frame=Math.abs(level-energy)>.0005 ? requestAnimationFrame(animate) : 0;
+        return;
+      }
       if (analyser) {
         analyser.getFloatTimeDomainData(signal);
-        analyser.getByteFrequencyData(bins);
         let sum=0;
         for (const value of signal) sum+=value*value;
         const level=Math.min(1,Math.sqrt(sum/signal.length)*8*state.volume/100);
         energy+=(level-energy)*(1-Math.exp(-dt*(level>energy ? 48 : 10)));
+        if(spectrum.hidden){
+          speaker.style.setProperty('--energy',energy.toFixed(3));
+          frame=requestAnimationFrame(animate);
+          return;
+        }
+        analyser.getByteFrequencyData(bins);
         measureBands(bins,peaks);
         for(let i=0;i<3;i++) levels[i]=driveBand(peaks[i],levels[i],dt);
       }
@@ -153,7 +167,14 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       state=next;
       stamp=performance.now();
     });
+    const offLevel=desktop.onLevel(level=>{
+      if(document.hidden || !state.video || state.paused || state.ended || state.muted || !state.volume)return;
+      if(analyser)stopMonitor();
+      videoLevel=level;
+      if(!frame)frame=requestAnimationFrame(animate);
+    });
     const offPCM=desktop.onPCM(({time,first,pcm})=>{
+      videoLevel=undefined;
       if (!state.path || state.error || state.ended || state.paused || state.muted || !state.volume) return;
       if (releaseStart!==undefined) {
         // The first fresh PCM block reverses even an unfinished deceleration.
@@ -196,9 +217,9 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       source.start(Math.max(ctx.currentTime,start),Math.max(0,ctx.currentTime-start));
       if (!frame) frame=requestAnimationFrame(animate);
     });
-    return ()=>{ document.removeEventListener("visibilitychange",visibility); offSeek(); offState(); offPCM(); reset(); void ctx?.close(); };
+    return ()=>{ document.removeEventListener("visibilitychange",visibility); offSeek(); offState(); offLevel(); offPCM(); reset(); void ctx?.close(); };
   },[]);
   return <div className="mesh" ref={mesh} aria-hidden="true" hidden={!path}>
     {colors.map((color,i)=><i key={i} data-color={color} style={{backgroundImage:'radial-gradient(ellipse closest-side,var(--cover-'+i+'), transparent)'}} />)}
   </div>;
-}
+});

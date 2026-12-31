@@ -10,9 +10,10 @@ const firstRun=Number(process.env.AMP_FIRST_RUN||1);
 if(!Number.isSafeInteger(firstRun)||firstRun<1||firstRun>1000)throw Error("Invalid run index");
 const repeats=Number(process.env.AMP_REPEATS||1);
 if(!(duration>=1&&duration<=900&&warmup>=0&&warmup<=120&&Number.isInteger(repeats)&&repeats>=1&&repeats<=10))throw Error('Invalid benchmark configuration');
-const compare=process.env.AMP_COMPARE==='1';
+const stable=process.env.AMP_COMPARE==='rgba';
+const compare=stable || process.env.AMP_COMPARE==='1';
 const windowed=process.env.AMP_WINDOWED==='1';
-if(compare)process.env.V_AMPERE_TEXTURE='1';
+if(compare)process.env.V_AMPERE_TEXTURE=stable?'0':'1';
 const length=Math.ceil(duration+warmup+12);
 const root=fs.mkdtempSync(join(require('node:os').tmpdir(),'amp-bench-'));
 console.log(root);
@@ -113,9 +114,12 @@ app.once('browser-window-created',(_,win)=>{
       }
       return result;
     };void 0`);
-   for(let run=firstRun;run<firstRun+repeats;run++)for(const file of clips)for(const texture of compare?['0','1']:[process.env.V_AMPERE_TEXTURE||'0']){
+   for(let run=firstRun;run<firstRun+repeats;run++)for(const file of clips)for(const trial of compare?['0','1']:[process.env.V_AMPERE_TEXTURE||'0']){
+    const texture=stable?'0':trial;
+    const rgbaMode=stable?(trial==='0'?'pipe':'shm'):undefined;
+    if(stable)process.env.V_AMPERE_RGBA=rgbaMode;
     process.env.V_AMPERE_TEXTURE=texture;
-    console.log('Sampling',run,texture==='1'?'DMA-BUF':'RGBA');
+    console.log('Sampling',run,rgbaMode || (texture==='1'?'DMA-BUF':'RGBA'));
     await js('amp.control("stop")');await wait('!state.path');
     await js('amp.play('+JSON.stringify(file)+')');await wait('state.video && state.position>0');
     if(!windowed)await wait('state.fullscreen');
@@ -130,8 +134,9 @@ app.once('browser-window-created',(_,win)=>{
     await delay(warmup*1000);
     function validateRoute(diagnostics,mixed=false){
       const expected=texture==='1'?'dma-buf':'rgba';
-      if(!mixed && diagnostics?.route?.transport===expected)return;
-      fs.writeFileSync(join(output,'fallback.json'),JSON.stringify({run,expected,diagnostics,mixed},null,2));
+      if(!mixed && diagnostics?.route?.transport===expected &&
+          (!stable || diagnostics.route.rgbaMode===rgbaMode))return;
+      fs.writeFileSync(join(output,'fallback.json'),JSON.stringify({run,expected,rgbaMode,diagnostics,mixed},null,2));
       throw Error('Unexpected transport: '+expected+' → '+diagnostics?.route?.transport+' '+diagnostics?.route?.reason);
     }
     if(compare)validateRoute(await js('amp.performance()'));
@@ -173,7 +178,7 @@ app.once('browser-window-created',(_,win)=>{
       const matches=colors.filter(([r,g,b],j)=>4*(r>128)+2*(g>128)+(b>128)===expected[j]).length;
       record.minBars=Math.min(record.minBars??6,matches);
       if(matches<4)throw Error('Incorrect output colors: '+JSON.stringify(colors));
-      if(!i)fs.writeFileSync(join(output,record.clip+'-'+texture+'-'+run+'.png'),bitmap.toPNG());
+      if(!i)fs.writeFileSync(join(output,record.clip+'-'+trial+'-'+run+'.png'),bitmap.toPNG());
     }
     validateRoute(record.diagnostics,texture==='1'?record.textures!==record.frames:!!record.textures);
     console.log(JSON.stringify(record));

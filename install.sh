@@ -105,10 +105,8 @@ copy_runtime() {
   local dest=$release/source
   mkdir -p "$dest"/{assets/brand,node_modules/electron}
   cp -a dist electron package.json "$dest/"
-  if [[ ${V_AMPERE_TEXTURE:-0} == 1 ]]; then
-    mkdir -p "$dest/scripts"
-    cp scripts/{check-performance.sh,benchmark.cjs,metrics.cjs,texture-report.cjs} "$dest/scripts/"
-  fi
+  mkdir -p "$dest/scripts"
+  cp scripts/{check-performance.sh,benchmark.cjs,metrics.cjs,texture-report.cjs} "$dest/scripts/"
   cp assets/brand/logo.png "$dest/assets/brand/"
   cp -a node_modules/{chokidar,readdirp,.v-ampere} "$dest/node_modules/"
   cp -a node_modules/electron/dist "$dest/node_modules/electron/"
@@ -119,13 +117,13 @@ verify() {
   test -s dist/index.html
   test -s assets/brand/logo.png
   ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron -e 'require("chokidar")'
+  for file in scripts/{check-performance.sh,benchmark.cjs,metrics.cjs,texture-report.cjs}; do
+    test -s "$file"
+  done
   if [[ ${V_AMPERE_TEXTURE:-0} == 1 ]]; then
     test -x node_modules/.v-ampere/player-gl
     test -s node_modules/.v-ampere/descriptor.node
     ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron -e 'require("./node_modules/.v-ampere/descriptor.node")'
-    for file in scripts/{check-performance.sh,benchmark.cjs,metrics.cjs,texture-report.cjs}; do
-      test -s "$file"
-    done
     touch .texture-enabled
   fi
 }

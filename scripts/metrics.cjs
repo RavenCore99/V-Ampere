@@ -5,7 +5,11 @@ function read(path){
   try{return fs.readFileSync(path,'utf8').trim()}catch{return null}
 }
 function sensors(){
-  const result={};
+  const result={
+    powerProfile:read('/sys/firmware/acpi/platform_profile'),
+    governor:read('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor'),
+    energyPreference:read('/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference')
+  };
   for(const card of fs.readdirSync('/sys/class/drm').filter(c=>/^card\d+$/.test(c))){
     const path='/sys/class/drm/'+card+'/device/';
     if(read(path+'power/runtime_status')!=='active')continue;

@@ -119,7 +119,28 @@ function App() {
     const observer=new ResizeObserver(measure);
     observer.observe(target);
     window.addEventListener('resize',measure);
+    const draw:Parameters<typeof api.onFrame>[0]=({width,height,rgba,texture,resized:changed})=>{
+      if(texture)return light.frame(rgba,!!changed,192,108);
+      const target = canvas.current;
+      if (!target || !width || !height || rgba.byteLength !== width * height * 4) return;
+      const resized = target.width !== width || target.height !== height;
+      if (target.width !== width) target.width = width;
+      if (target.height !== height) target.height = height;
+      const context = target.getContext('2d', { alpha: false });
+      if (context) {
+        const pixels = new Uint8ClampedArray(rgba.buffer as ArrayBuffer, rgba.byteOffset, rgba.byteLength);
+        context.putImageData(new ImageData(pixels, width, height), 0, 0);
+        light.frame(rgba, resized);
+      }
+    };
+    function receive(event:MessageEvent){
+      const frame=event.data?.ampFrame;
+      if(event.source!==window || !frame?.transfer || !(frame.rgba instanceof Uint8Array))return;
+      try{draw(frame)}finally{api.control('ack',frame.generation)}
+    }
+    window.addEventListener('message',receive);
     const listeners = [
+      ()=>window.removeEventListener('message',receive),
       ()=>observer.disconnect(),
       ()=>window.removeEventListener('resize',measure),
       light.dispose,
@@ -137,20 +158,7 @@ function App() {
         path = state.path;
         setPlayback(state);
       }),
-      desktop.onFrame(({ width, height, rgba,texture,resized:changed }) => {
-        if(texture)return light.frame(rgba,!!changed,192,108);
-        const target = canvas.current;
-        if (!target || !width || !height || rgba.byteLength !== width * height * 4) return;
-        const resized = target.width !== width || target.height !== height;
-        if (target.width !== width) target.width = width;
-        if (target.height !== height) target.height = height;
-        const context = target.getContext('2d', { alpha: false });
-        if (context) {
-          const pixels = new Uint8ClampedArray(rgba.buffer as ArrayBuffer, rgba.byteOffset, rgba.byteLength);
-          context.putImageData(new ImageData(pixels, width, height), 0, 0);
-          light.frame(rgba, resized);
-        }
-      }),
+      desktop.onFrame(draw),
     ];
     desktop.languages(localStorage.getItem('amp-audio')||'',localStorage.getItem('amp-sub')||'');
     desktop.ready();
@@ -189,7 +197,7 @@ function App() {
     return {tracks, videos, albums: Map.groupBy(tracks.filter(item => item.album).sort(albumOrder), albumKey)};
   }, [library.items, normalizedQuery]);
   const items = view === 'videos' ? videos : view === 'albums' ? albums.get(album ?? '') ?? [] : tracks;
-  const availableQueue = queue.length ? queue : playback.path ? [playback.path] : [];
+  const availableQueue = useMemo(()=>queue.length ? queue : playback.path ? [playback.path] : [],[queue,playback.path]);
   const currentIndex = availableQueue.indexOf(playback.path);
 
   function switchView(destination: View) {
@@ -381,6 +389,33 @@ function App() {
       <IconButton label={`Añadir ${item.title} a la cola`} onClick={() => add(item)}><Plus size={16} /></IconButton>
     </div>),
     [items,pages.start,pages.end,playback.path,playback.paused,portrait,albums,view,album,crossfade]);
+
+  const queueRows=useMemo(()=>showQueue ? availableQueue.slice(queuePages.start,queuePages.end).map((path, offset) => {
+          const index = queuePages.start + offset;
+          const item = path === networkItem?.path ? networkItem : byPath.get(path);
+          const name = item?.title || basename(path);
+          return <li key={path} className={path === playback.path ? 'current' : ''}>
+            <button className="queue-track" aria-label={`Reproducir ${name}`} onClick={() => item ? play(item) : desktop?.play(path)}><Artwork item={item} /><span><strong>{name}</strong><small>{path === playback.path ? 'En reproducción' : item?.artist || (item?.duration ? time(item.duration) : '')}</small></span></button>
+            <div className="queue-actions">
+              <IconButton label={`Subir ${name}`} disabled={index === 0} onClick={() => moveQueued(path, -1)}><ChevronUp size={13} /></IconButton>
+              <IconButton label={`Bajar ${name}`} disabled={index === availableQueue.length - 1} onClick={() => moveQueued(path, 1)}><ChevronDown size={13} /></IconButton>
+              {path !== playback.path && <IconButton label={`Quitar ${name} de la cola`} onClick={() => setQueue(availableQueue.filter(entry => entry !== path))}><X size={14} /></IconButton>}
+            </div>
+          </li>;
+        }) : null,
+    [showQueue,availableQueue,queuePages.start,queuePages.end,byPath,playback.path,playback.network,playback.video,playback.duration,crossfade]);
+
+  const albumTiles=useMemo(()=>view==='albums' && album===null ? Array.from(albums).slice(pages.start,pages.end).map(([key, group]) => <button className="media-tile" title={[group[0].album,group[0].artist].filter(Boolean).join(" · ")} key={key} onClick={() => setAlbum(key)}>
+            <Artwork item={group.find(item => item.art) ?? group[0]} /><strong>{group[0].album}</strong><span>{group[0].artist || (group.length === 1 ? '1 pista' : `${group.length} pistas`)}</span>
+          </button>) : null,
+    [view,album,albums,pages.start,pages.end]);
+
+  const videoTiles=useMemo(()=>view==='videos' ? videos.slice(pages.start,pages.end).map(item => <article className="media-tile video-tile" key={item.path}>
+            <button ref={item.path===videoLaunch.returnPath?videoLaunch.destination:undefined} className="video-thumb" aria-label={`Reproducir ${item.title}`} onClick={event=>{videoLaunch.launch(event.currentTarget,item);play(item,videos)}}><Artwork item={item} /><span className="video-play"><Play size={19} fill="currentColor" /></span><time>{item.duration ? time(item.duration) : '—'}</time></button>
+            <div className="video-details"><strong title={item.title}>{item.title}</strong><IconButton label={`Añadir ${item.title} a la cola`} onClick={() => add(item)}><Plus size={16} /></IconButton></div>
+            <span>{[item.height ? `${item.height}p` : '', item.codec].filter(Boolean).join(' · ')}</span>
+          </article>) : null,
+    [view,videos,pages.start,pages.end,videoLaunch.returnPath,playback.path,crossfade]);
 
   const [idleBar,setIdleBar]=useState(false);
   const hideBar=autoTitle && !isVideo && !playback.paused && !playback.error && !playback.ended;
@@ -588,15 +623,9 @@ function App() {
         }}/>}
         <div className="page-area" hidden={view==='home'} ref={pages.area}>
         {view==='home' || !library.items.length && (library.scanning || (!query && view==='tracks')) ? null : view === 'albums' && album === null ? (
-          albums.size ? <div className="media-grid albums-grid">{Array.from(albums).slice(pages.start,pages.end).map(([key, group]) => <button className="media-tile" title={[group[0].album,group[0].artist].filter(Boolean).join(" · ")} key={key} onClick={() => setAlbum(key)}>
-            <Artwork item={group.find(item => item.art) ?? group[0]} /><strong>{group[0].album}</strong><span>{group[0].artist || (group.length === 1 ? '1 pista' : `${group.length} pistas`)}</span>
-          </button>)}</div> : <Empty icon={Disc3} title={query ? 'No hay álbumes que coincidan' : 'Aún no hay álbumes'} />
+          albums.size ? <div className="media-grid albums-grid">{albumTiles}</div> : <Empty icon={Disc3} title={query ? 'No hay álbumes que coincidan' : 'Aún no hay álbumes'} />
         ) : view === 'videos' ? (
-          videos.length ? <div className="media-grid videos-grid">{videos.slice(pages.start,pages.end).map(item => <article className="media-tile video-tile" key={item.path}>
-            <button ref={item.path===videoLaunch.returnPath?videoLaunch.destination:undefined} className="video-thumb" aria-label={`Reproducir ${item.title}`} onClick={event=>{videoLaunch.launch(event.currentTarget,item);play(item,videos)}}><Artwork item={item} /><span className="video-play"><Play size={19} fill="currentColor" /></span><time>{item.duration ? time(item.duration) : '—'}</time></button>
-            <div className="video-details"><strong title={item.title}>{item.title}</strong><IconButton label={`Añadir ${item.title} a la cola`} onClick={() => add(item)}><Plus size={16} /></IconButton></div>
-            <span>{[item.height ? `${item.height}p` : '', item.codec].filter(Boolean).join(' · ')}</span>
-          </article>)}</div> : <Empty icon={Film} title={query ? 'No hay videos que coincidan' : 'Aún no hay videos'}>{!library.items.length && <button className="text-button secondary" onClick={() => desktop?.open(false)}><FolderOpen size={16} />Abrir archivo</button>}</Empty>
+          videos.length ? <div className="media-grid videos-grid">{videoTiles}</div> : <Empty icon={Film} title={query ? 'No hay videos que coincidan' : 'Aún no hay videos'}>{!library.items.length && <button className="text-button secondary" onClick={() => desktop?.open(false)}><FolderOpen size={16} />Abrir archivo</button>}</Empty>
         ) : (
           <div className="track-table" aria-label="Pistas">
             <div className="track-columns"><span>#</span><span>Título</span><span className="track-format">Formato</span><span>Duración</span><span /></div>
@@ -629,19 +658,7 @@ function App() {
       {showQueue && <aside className="queue-panel" aria-label="Cola de reproducción">
         <div className="queue-heading"><h2>Cola</h2><span>{availableQueue.length}</span><button className="clear-queue" disabled={!queue.length} onClick={() => setQueue([])}>Vaciar</button><IconButton label="Cerrar cola" onClick={() => setShowQueue(false)}><X size={16} /></IconButton></div>
         <div className="page-area" ref={queuePages.area}>
-        {availableQueue.length ? <ol>{availableQueue.slice(queuePages.start,queuePages.end).map((path, offset) => {
-          const index = queuePages.start + offset;
-          const item = path === networkItem?.path ? networkItem : byPath.get(path);
-          const name = item?.title || basename(path);
-          return <li key={path} className={path === playback.path ? 'current' : ''}>
-            <button className="queue-track" aria-label={`Reproducir ${name}`} onClick={() => item ? play(item) : desktop?.play(path)}><Artwork item={item} /><span><strong>{name}</strong><small>{path === playback.path ? 'En reproducción' : item?.artist || (item?.duration ? time(item.duration) : '')}</small></span></button>
-            <div className="queue-actions">
-              <IconButton label={`Subir ${name}`} disabled={index === 0} onClick={() => moveQueued(path, -1)}><ChevronUp size={13} /></IconButton>
-              <IconButton label={`Bajar ${name}`} disabled={index === availableQueue.length - 1} onClick={() => moveQueued(path, 1)}><ChevronDown size={13} /></IconButton>
-              {path !== playback.path && <IconButton label={`Quitar ${name} de la cola`} onClick={() => setQueue(availableQueue.filter(entry => entry !== path))}><X size={14} /></IconButton>}
-            </div>
-          </li>;
-        })}</ol> : <Empty icon={ListMusic} title="Cola vacía"><p>Añade pistas o videos desde la biblioteca.</p></Empty>}
+        {availableQueue.length ? <ol>{queueRows}</ol> : <Empty icon={ListMusic} title="Cola vacía"><p>Añade pistas o videos desde la biblioteca.</p></Empty>}
         {queuePages.pager}</div>
       </aside>}
     </div>

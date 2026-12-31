@@ -1,5 +1,5 @@
 import { ThemeMotion } from './ThemeMotion';
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { memo, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import logo from '../assets/brand/logo.png';
 import { coverPalette, type Skin } from './appearance';
 import { tone } from './colors';
@@ -64,14 +64,14 @@ export function useWallpaper() {
   return {custom,style,choose,busy,error};
 }
 
-export function Backdrop({skin,paused=false}:{skin?:Skin;paused?:boolean}) {
+export const Backdrop=memo(function Backdrop({skin,paused=false}:{skin?:Skin;paused?:boolean}) {
   return <div className="backdrop" aria-hidden="true">
     {skin && skin!=='nocturne' && [1,2].map(index=><i key={skin+index} style={{
       backgroundImage:`url("${frames['../assets/themes/light/'+skin+index+'.webp']}")`
     }}/>)}
     {skin && <ThemeMotion skin={skin} paused={paused}/>}
   </div>;
-}
+});
 
 export function Launch({skin}:{skin?:Skin}) {
   const [visible,setVisible] = useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);

@@ -5,9 +5,16 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 case "${1:-quick}" in
   quick) export AMP_WARMUP=3 AMP_SECONDS=8 AMP_REPEATS=3 ;;
   full) export AMP_WARMUP=30 AMP_SECONDS=120 AMP_REPEATS=3 ;;
-  *) echo 'Usage: bash scripts/check-performance.sh [quick|full]' >&2; exit 2 ;;
+  *) echo 'Usage: bash scripts/check-performance.sh [quick|full] [texture]' >&2; exit 2 ;;
 esac
-if [[ ! -x node_modules/.v-ampere/player-gl || ! -s node_modules/.v-ampere/descriptor.node ]]; then
+export AMP_COMPARE=rgba
+if [[ ${2:-} == texture ]]; then
+  export AMP_COMPARE=1
+elif [[ -n ${2:-} ]]; then
+  echo 'Usage: bash scripts/check-performance.sh [quick|full] [texture]' >&2
+  exit 2
+fi
+if [[ $AMP_COMPARE == 1 && ( ! -x node_modules/.v-ampere/player-gl || ! -s node_modules/.v-ampere/descriptor.node ) ]]; then
   echo 'Instala la versión de prueba con V_AMPERE_TEXTURE=1.' >&2
   exit 1
 fi
@@ -16,7 +23,7 @@ mkdir -p "$reports"
 report=$(mktemp -d "$reports/performance.XXXXXXXX")
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
-export TMPDIR="$scratch" AMP_COMPARE=1 AMP_WINDOWED=1 AMP_CLIP=1080-60 V_AMPERE_VIDEO=1080
+export TMPDIR="$scratch" AMP_WINDOWED=1 AMP_CLIP=1080-60 V_AMPERE_VIDEO=1080
 unset AMP_FIXTURE_DIR AMP_FIRST_RUN V_AMPERE_TRACE ELECTRON_RUN_AS_NODE
 export AMP_REPORT_DIR="$report"
 if [[ -f ../revision ]]; then cp ../revision "$report/revision"; fi

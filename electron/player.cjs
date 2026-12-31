@@ -1,3 +1,9 @@
+const fs=require('node:fs');
+function frameFile(){
+  // Linux O_TMPFILE | O_RDWR. The descriptor has no pathname, even on a crash.
+  try{return fs.openSync('/dev/shm',0x410000|fs.constants.O_RDWR,0o600)}
+  catch{return undefined}
+}
 const {spawn} = require('node:child_process');
 const {createInterface} = require('node:readline');
 const {join} = require('node:path');
@@ -95,7 +101,7 @@ class Player {
     route.codec=item.codec;
     route.profile=item.profile;
     route.pixelFormat=item.pixelFormat;
-    let recorded=false;
+    let recorded=false,lastPaused;
     let initial = true;
     let awaitingSeek = !!saved;
 
@@ -105,10 +111,16 @@ class Player {
       try{texture=this.texture?.()}catch(e){console.warn(e.message)}
     }
     route.transport=texture?'dma-buf':'rgba';
+    const meter=item.kind==='video' && item.hasAudio && !item.network && !route.software &&
+      !recovery && process.env.V_AMPERE_RGBA!=='pipe';
+    const shared=!texture && !route.software && item.kind==='video' && process.env.V_AMPERE_RGBA!=='pipe' ? frameFile():undefined;
     const child = this.child = spawn(join(__dirname,'../node_modules/.v-ampere/',texture?'player-gl':'player'),
       [item.path,String(this.state.volume),this.state.muted?'yes':'no',this.graph,...(overlap?['mix']:[])],
-      {stdio:['pipe','pipe','inherit','pipe',...(texture?[texture.peer]:[])],env:{...process.env,
+      {stdio:['pipe','pipe','inherit','pipe',...(texture?[texture.peer]:shared!==undefined?[shared]:[])],env:{...process.env,
+        AMP_VIDEO_LEVEL:meter?'1':undefined,
+        AMP_FRAME_FD:shared!==undefined?'4':undefined,
         AMP_RENDER_NODE:texture?.node,V_AMPERE_SOFTWARE:route.software?'1':undefined}});
+    if(shared!==undefined)child.once('close',()=>fs.closeSync(shared));
     if(texture){
       route.renderNode=texture.node;
       route.reason='Prueba de textura compartida mediante EGL y DMA-BUF.';
@@ -168,7 +180,9 @@ class Player {
         this.state.tracks = [...this.state.tracks,{type,id:Number(id),lang,codec,forced:forced==='yes',title}];
       } else if (line.startsWith('time ')) {
         const [,position,duration,paused,volume,muted,audioIndex,aid,sid,audioDelay,subDelay,
-          sampleRate,channels,audioRate,videoRate,fps,drops,renderUs,alphaUs,sendUs,sent,decoderDrops] = line.split(' ').map(Number);
+          sampleRate,channels,audioRate,videoRate,fps,drops,level,renderUs,alphaUs,sendUs,sent,decoderDrops] = line.split(' ').map(Number);
+        if(paused && line===lastPaused && !awaitingSeek)return;
+        lastPaused=paused?line:undefined;
         // Only raise the default budget for the measured cinema cadence.
         // Leave high-rate, network and unknown sources on the compatible path.
         if (this.autoHD && !item.network && this.viewportCommand && fps>=23.97 && fps<=24 && position>0) {
@@ -204,7 +218,16 @@ class Player {
         // Do not overwrite a saved position with mpv's pre-seek startup report.
         if (awaitingSeek && Math.abs(position-saved.position)<2) awaitingSeek = false;
         if (!awaitingSeek) this.history?.confirm(this.state);
-        if (!this.hidden && item.hasAudio) this.monitor.tick(this.state,this.graph,audioIndex);
+        if(!this.hidden && item.hasAudio){
+          if(meter && level>=0 && this.state.video){
+            if(this.monitor.process)this.monitor.stop();
+            route.audioMonitor='mpv';
+            this.send('audio-level',level);
+          }else if(!meter || (this.state.video && position>.4)){
+            this.monitor.tick(this.state,this.graph,audioIndex);
+            if(this.monitor.process)route.audioMonitor='pcm';
+          }
+        }
       } else fail();
     });
     // The helper waits for the renderer's acknowledgement before sending another frame.
@@ -220,29 +243,39 @@ class Player {
         if (offset !== packet.length) continue;
         offset = 0;
         if (!width) {
-          width = packet.readUInt32LE();
+          const rawWidth=packet.readUInt32LE();
+          const mapped=!texture && rawWidth>=0x80000000;
+          width=rawWidth & 0x7fffffff;
           height = packet.readUInt32LE(4);
           if (!width || !height || width>this.maxWidth || height>this.maxHeight) return fail();
           // A dedicated backing store is completely filled before IPC.
           packet = reduced ?? (spare?.length===width*height*4 ? spare : Buffer.allocUnsafeSlow(width*height*4));
-        } else {
-          if(texture){
-            this.latestFrame={width,height,texture:true,generation};
-            if(!this.state.video)this.update({video:true});
-            void texture.send(width,height,header,new Uint8Array(packet.buffer),generation,
-              ()=>{if(this.child===child)child.stdin.write('ack\n')},fail);
-            packet=header;
-            width=0;
+          if(!mapped){
+            if(!texture)route.rgbaMode='pipe';
             continue;
           }
-          // Keep the last complete frame immutable while filling its successor.
-          spare=this.latestFrame && Buffer.from(this.latestFrame.rgba.buffer);
-          this.latestFrame = {width,height,rgba:new Uint8Array(packet.buffer),generation};
-          if (!this.state.video) this.update({video:true});
-          this.send('frame',this.latestFrame);
-          packet = header;
-          width = 0;
+          if(shared===undefined)return fail();
+          route.rgbaMode='shm';
+          try{
+            if(fs.readSync(shared,packet,0,packet.length,0)!==packet.length)return fail();
+          }catch{return fail()}
         }
+        if(texture){
+          this.latestFrame={width,height,texture:true,generation};
+          if(!this.state.video)this.update({video:true});
+          void texture.send(width,height,header,new Uint8Array(packet.buffer),generation,
+            ()=>{if(this.child===child)child.stdin.write('ack\n')},fail);
+          packet=header;
+          width=0;
+          continue;
+        }
+        // Keep the last complete frame immutable while filling its successor.
+        spare=this.latestFrame && Buffer.from(this.latestFrame.rgba.buffer);
+        this.latestFrame = {width,height,rgba:new Uint8Array(packet.buffer),generation};
+        if (!this.state.video) this.update({video:true});
+        this.send('frame',{...this.latestFrame,transfer:route.rgbaMode==='shm'});
+        packet = header;
+        width = 0;
       }
     });
   }

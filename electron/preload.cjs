@@ -35,7 +35,7 @@ function listen(channel, fn) {
   const listener = (_, data) => {
     try { fn(data); }
     finally {
-      if (channel === 'frame') ipcRenderer.send('control','ack',data.generation);
+      if (channel === 'frame' && !data.transfer) ipcRenderer.send('control','ack',data.generation);
     }
   };
   ipcRenderer.on(channel,listener);
@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld('amp',{
   cancelExport:()=>ipcRenderer.invoke('export:cancel'),
   onExportState:fn=>listen('export-state',fn),
   onSeeking:fn=>listen('seeking',fn),
+  onLevel:fn=>listen('audio-level',fn),
   onPCM:fn=>listen('pcm',fn),
   onEQ:fn=>listen('eq-result',fn),
   artColors:path=>ipcRenderer.invoke('art-colors',path),
@@ -83,7 +84,16 @@ contextBridge.exposeInMainWorld('amp',{
   onState:fn=>listen('state',fn),
   onFrame:fn=>{
     onTexture=fn;
-    const off=listen('frame',fn);
+    const off=listen('frame',data=>{
+      if(!data.transfer)return fn(data);
+      // Transfer ownership to the app world instead of cloning a full image
+      // through contextBridge. The app acknowledges after painting.
+      try{
+        window.postMessage({ampFrame:data},'*',[data.rgba.buffer]);
+      }catch{
+        try{fn(data)}finally{ipcRenderer.send('control','ack',data.generation)}
+      }
+    });
     return ()=>{onTexture=undefined;off()};
   },
 });

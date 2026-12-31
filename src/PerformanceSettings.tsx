@@ -31,7 +31,8 @@ export const PerformanceSettings=memo(function PerformanceSettings(){
       {route && <><p>Decodificación solicitada · {route.software?'CPU':'auto-safe'}<br/>
         Activa · {route.decoder==='no'?'CPU':route.decoder || 'sin confirmar'} · dispositivo desconocido</p>
         <p>{[route.codec,route.profile,route.pixelFormat].filter(Boolean).join(' · ')} {route.source[0]?route.source.join(' × '):''}</p>
-        {canvas && <p>{route.transport==='dma-buf'?'OpenGL · DMA-BUF (experimental) · '+route.renderNode:'Renderizado por software'} · Canvas {canvas.join(' × ')} · {stats?.fps?.toFixed(2)} FPS de origen · {stats?.drops} descartes</p>}</>}
+        {canvas && <p>{route.transport==='dma-buf'?'OpenGL · DMA-BUF (experimental) · '+route.renderNode:route.rgbaMode==='shm'?'RGBA · memoria compartida':'RGBA · tubería'} · Canvas {canvas.join(' × ')} · {stats?.fps?.toFixed(2)} FPS de origen · {stats?.drops} descartes</p>}
+        {route.audioMonitor && <p>Medidor de audio · {route.audioMonitor==='mpv'?'libmpv':'PCM de FFmpeg'}</p>}</>}
       <button className="text-button" onClick={()=>change('reset')}>Restablecer detección</button>
     </details>
   </div>;

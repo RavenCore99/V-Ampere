@@ -44,11 +44,11 @@ else
   echo html >dist/index.html
   echo image >assets/brand/logo.png
   ln -s /usr/bin/true node_modules/.v-ampere/player
+  mkdir -p scripts
+  for file in scripts/{check-performance.sh,benchmark.cjs,metrics.cjs,texture-report.cjs}; do echo mock >"$file"; done
   if [[ ${V_AMPERE_TEXTURE:-0} == 1 && -z ${BAD_GPU:-} ]]; then
     ln -s /usr/bin/true node_modules/.v-ampere/player-gl
     echo addon >node_modules/.v-ampere/descriptor.node
-    mkdir -p scripts
-    for file in scripts/{check-performance.sh,benchmark.cjs,metrics.cjs,texture-report.cjs}; do echo mock >"$file"; done
   fi
   cat >node_modules/electron/dist/electron <<'APP'
 #!/bin/bash
@@ -69,6 +69,7 @@ desktop-file-validate "$XDG_DATA_HOME/applications/v-ampere.desktop"
 "$XDG_BIN_HOME/v-ampere"
 base=$XDG_DATA_HOME/v-ampere
 current=$(readlink "$base/current")
+test -s "$current/scripts/check-performance.sh"
 grep -qx "$TEST_HEAD" "$current/../revision"
 grep -q "$TEST_HEAD" "$root/tty"
 if BROKEN=1 NO_COLOR=1 script -qec 'cat install.sh | bash' /dev/null >"$root/failure"; then exit 1; fi
@@ -84,8 +85,13 @@ grep -q 'Update current installation' "$root/update"
 [[ $(readlink "$base/current") != "$current" && $(readlink "$base/previous") == "$current" ]]
 EXPECTED_TEXTURE=1 "$XDG_BIN_HOME/v-ampere"
 V_AMPERE_TEXTURE=0 "$XDG_BIN_HOME/v-ampere"
+experimental=$(readlink "$base/current")
+NO_COLOR=1 script -qec 'cat install.sh | bash' /dev/null >"$root/standard"
+test ! -f "$base/current/.texture-enabled"
+test -s "$base/current/scripts/check-performance.sh"
+"$XDG_BIN_HOME/v-ampere"
 ln -s "$(readlink -f "$base/previous")" "$base/rollback.$$"
 mv -Tf "$base/rollback.$$" "$base/current"
-[[ $(readlink "$base/current") == "$current" ]]
-"$XDG_BIN_HOME/v-ampere"
+[[ $(readlink "$base/current") == "$experimental" ]]
+EXPECTED_TEXTURE=1 "$XDG_BIN_HOME/v-ampere"
 echo 'PASS package selection, interactive prompts, animation, desktop entry, update, failure recovery and rollback'

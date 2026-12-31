@@ -1,23 +1,24 @@
 # V-Ampere · Plan de optimización y aceleración automática
 
-**Estado** · En ejecución. Ver [protocolo y resultados de escritorio](docs/performance/README.md). Referencia inicial de `V1` en `7774fc0`. Complementa [features_improvements.md](features_improvements.md).
+**Estado** · Mejoras de la ruta estable implementadas. Validación física de energía, presentación y estabilidad de la Legion pendiente. Ver [protocolo y resultados de escritorio](docs/performance/README.md). Referencia inicial de `V1` en `7774fc0`. Complementa [features_improvements.md](features_improvements.md).
 
 **Objetivo** · Reducir el trabajo de CPU y GPU y el consumo energético manteniendo el detalle de la imagen, la fluidez, las animaciones, la estética y las funciones de reproducción. Una misma instalación debe adaptarse al equipo sin exigir al usuario que elija una GPU.
 
 **Decisión principal** · El modo **Automático** elegirá la ruta de reproducción que entregue la misma calidad con menor coste comprobado. Si ninguna alternativa supera la referencia, conservará la ruta estable y explicará el motivo en el diagnóstico.
 
-### Avance de la primera iteración
+### Entrega consolidada
 
-- **Medición** · Benchmark parametrizable, métricas por proceso y tiempos del motor bajo demanda. La referencia de escritorio es una comprobación corta. Quedan pendientes las series prolongadas y la Legion.
-- **Reproducción** · Avisos de libmpv para comandos y cuadros, suspensión visual al minimizar, reutilización de memoria y aislamiento de filas y portadas. Sigue activo FFmpeg cuando el indicador de volumen lo necesita.
-- **Aceleración** · Ajustes, diagnóstico, caché y recuperación por CPU probados con vídeo local. Automático mantiene la selección estable. Falta comparar rutas específicas y energía en cada equipo.
-- **Instalación** · Mismo comando, enlace activo reemplazado tras verificar, acceso a la versión anterior y cabecera ASCII animada. Se comprobó con paquetes simulados. Falta la actualización real de la laptop.
+- **Vídeo** · La instalación normal usa RGBA con memoria compartida en Linux y vuelve a la tubería si falta espacio o soporte. Mantiene la resolución de destino, la opacidad y el muestreo completo del halo. [Resultados y método](docs/performance/README.md).
+- **Audio** · El indicador de volumen de vídeo local toma el nivel después del ecualizador en libmpv. La música mantiene el PCM para el visualizador. Compatibilidad conserva la ruta anterior.
+- **Interfaz** · Galerías, cola, fondos y visualizador reutilizan el trabajo mientras solo avanza el reloj. La pausa reduce los avisos repetidos y al minimizar se suspende el dibujo.
+- **Legion** · Tres informes con corriente confirmaron `nvdec-copy` y la recuperación por RGBA. La revisión `d3339cc` falló en las dos inicializaciones EGL. Se cierra esa línea de pruebas en la Legion hasta que cambie el entorno o haya evidencia nueva. No se requiere activar el laboratorio para recibir las mejoras.
+- **Criterio de cierre** · El estado de cada prueba distingue los resultados del escritorio de la validación de destino. Un aumento de dibujos por segundo con la misma CPU no cuenta como un ahorro del 20 %.
 
 ## 1. Punto de partida
 
-Equipo prioritario de prueba · Lenovo Legion Y520-15IKBN con CachyOS, Intel Core i5 de séptima generación, GTX 1050 de 4 GB y 16 GB de RAM. Durante vídeo se reportaron 70–100 % de CPU, unos 75 °C en CPU, 45 % de GPU y más de 50 °C en GPU. Faltan el modelo exacto del procesador, las GPU disponibles en la sesión, el códec, la resolución, la cadencia y el desglose por proceso. Estos valores orientan la investigación. Todavía no identifican la causa.
+Equipo prioritario de prueba · Lenovo Legion Y520-15IKBN con CachyOS, Intel Core i5 de séptima generación, GTX 1050 de 4 GB y 16 GB de RAM. Durante vídeo se reportaron 70–100 % de CPU, unos 75 °C en CPU, 45 % de GPU y más de 50 °C en GPU. Los informes identifican un i5-7300HQ, Intel i915 y NVIDIA 580.196.11 en Wayland, H.264 1080p60 y un área visible de 1254 × 699. En la tercera prueba los procesos principal y de interfaz sumaron 1,081 de los 1,646 segundos de CPU por segundo real.
 
-| Hallazgo actual | Qué conviene medir |
+| Hallazgo inicial | Qué conviene medir |
 | --- | --- |
 | [Motor nativo](native/player.cpp) solicita `hwdec=auto-safe`, usa la salida de software de libmpv y recorre los píxeles para fijar el alfa. | Decodificador efectivo, conversión, escalado, escritura del alfa y tiempo de envío por separado. |
 | [Proceso principal](electron/player.cjs) recibe fotogramas completos y [React](src/main.tsx) los presenta con `putImageData`. Existe confirmación por fotograma. | Bytes por segundo, copias, memoria temporal, esperas y tiempo hasta la presentación. |
@@ -61,7 +62,8 @@ Las [mediciones históricas](docs/playback/README.md) corresponden a otro equipo
 
 **Archivos** · [scripts/benchmark.cjs](scripts/benchmark.cjs), [native/player.cpp](native/player.cpp), [electron/player.cjs](electron/player.cjs), [electron/main.cjs](electron/main.cjs). Crear `docs/performance/README.md` y resultados por equipo.
 
-- [ ] Capturar una referencia de la versión estable en la Legion y en el PC de escritorio. Anotar versión, controlador, pantalla, sesión, conexión a corriente y perfil energético.
+- [x] Capturar referencias cortas de RGBA en la [Legion](docs/performance/textures.md) y el [escritorio](docs/performance/README.md). El diagnóstico ya registra el perfil energético cuando el sistema lo expone.
+- [ ] Completar las series sostenidas, incluida la referencia de la Legion con batería.
 - [x] Medir Electron por proceso, auxiliar nativo y FFmpeg. Normalizar CPU en segundos de CPU por segundo real y documentar la diferencia respecto al porcentaje total del sistema. No sumar porcentajes con bases distintas.
 - [ ] Registrar tiempos de decodificación, escalado, transferencia, composición y presentación cuando puedan medirse. Diferenciar fotogramas decodificados, enviados, dibujados, presentados y descartados.
 - [ ] Registrar RAM, VRAM, actividad de decodificación y composición, potencia y temperatura cuando haya contadores disponibles. Comparar con mpv independiente usando el mismo archivo, salida y tamaño.
@@ -73,11 +75,12 @@ Las [mediciones históricas](docs/playback/README.md) corresponden a otro equipo
 
 **Archivos** · [electron/audio.cjs](electron/audio.cjs), [electron/player.cjs](electron/player.cjs), [src/AudioLight.tsx](src/AudioLight.tsx), [src/Wallpaper.tsx](src/Wallpaper.tsx), [src/main.tsx](src/main.tsx), [native/player.cpp](native/player.cpp).
 
-- [ ] Inventariar cada consumidor del PCM. Detener el análisis de señales sin consumidores. Cuando solo se necesite el nivel del altavoz, evaluar una medición ligera del audio ya decodificado.
+- [x] Inventariar cada consumidor del PCM. Detener el análisis de señales sin consumidores. Cuando solo se necesite el nivel del altavoz, evaluar una medición ligera del audio ya decodificado.
+- [x] Sustituir el análisis PCM durante vídeo local por el nivel RMS de libmpv cuando esté disponible. Validar el nivel antes y después de aplicar −6 dB.
 - [ ] Probar una toma de muestras del flujo de reproducción para la esfera y las ondas. Validar temporización, volumen, ecualización, cambio de pista y crossfade antes de sustituir FFmpeg. Mantener la alternativa actual si no hay equivalencia.
 - [ ] Suspender dibujos y cálculos ocultos al minimizar, cambiar de vista o dejar de mostrar una capa. Conservar el audio, el historial, la cola y cualquier salida visible. Reanudar desde el reloj multimedia sin ráfagas de trabajo acumulado.
 - [x] Medir y sustituir el sondeo nativo cada 5 ms por avisos de eventos y temporizadores según necesidad. Respetar las rampas de volumen y la respuesta a comandos.
-- [ ] Aislar actualizaciones de tiempo y estadísticas para evitar renderizados de listas, portada y paneles que no cambiaron.
+- [x] Aislar actualizaciones de tiempo y estadísticas para evitar renderizados de listas, portada y paneles que no cambiaron.
 
 **Aceptación** · Menos trabajo en pausa, segundo plano y vídeo. Al restaurar la ventana, imagen, halo, controles y audio permanecen sincronizados. Ningún proceso auxiliar huérfano tras detener o cambiar de pista.
 
@@ -98,6 +101,7 @@ Las [mediciones históricas](docs/playback/README.md) corresponden a otro equipo
 
 **Archivos** · [native/player.cpp](native/player.cpp), [scripts/native.sh](scripts/native.sh), [electron/player.cjs](electron/player.cjs), [electron/preload.cjs](electron/preload.cjs), [src/main.tsx](src/main.tsx), [src/ambient.ts](src/ambient.ts).
 
+- [x] Eliminar el envío por tubería del cuadro completo en la ruta estable y transferir el ArrayBuffer al mundo de la aplicación. Verificar igualdad byte a byte con la referencia a 1920 × 1080.
 - [ ] Comparar por separado el coste de conversión de color, recorrido del canal alfa, copias entre procesos y subida al lienzo. Conservar el límite de fotogramas en vuelo.
 - [x] Optimizar la ruta actual con reutilización segura de memoria. Eliminar recorridos de píxeles solo después de verificar opacidad, capturas y colores.
 - [x] Prototipar en aislamiento una superficie acelerada de libmpv y transferencia de texturas compatible con la versión de Electron y Linux. Verificar formatos, sincronización, propiedad de búferes, escalado y liberación de recursos. No asumir que compartir texturas sin copias será viable en todos los controladores.
@@ -112,14 +116,16 @@ Las [mediciones históricas](docs/playback/README.md) corresponden a otro equipo
 
 - [x] Añadir importación GBM cuando no se pueda exportar la textura por EGL y verificar en escritorio que la recuperación quede fuera de la comparación.
 - [x] Localizar el fallo de la segunda prueba en la Legion (NVIDIA 580.196.11, `eglInitialize`, `0x3001`). Añadir inicialización alternativa por EGLDevice en la misma GPU y probarla en escritorio.
-- [ ] Repetir la prueba rápida en la Legion con EGLDevice y comprobar el nodo, el método de intercambio y el decodificador. Si funciona, completar las series con corriente y batería.
+- [x] Verificar EGLDevice en la Legion. Resultado negativo antes del intercambio de imágenes. Conservar DMA-BUF como opción experimental.
+- [ ] Validar la nueva ruta estable en la Legion con corriente y batería en una sesión consolidada.
 
 **Archivos** · [scripts/smoke.cjs](scripts/smoke.cjs), [scripts/home.cjs](scripts/home.cjs), [scripts/images.cjs](scripts/images.cjs), [scripts/nocturne.cjs](scripts/nocturne.cjs), [scripts/crossfade.cjs](scripts/crossfade.cjs), [install.sh](install.sh) y [docs/install.md](docs/install.md).
 
 - [ ] Comparar capturas y secuencias temporales con la referencia, en claro y oscuro, ventana, pantalla completa y modo compacto. Probar escalado fraccionario y cambio de monitor.
 - [ ] Ejecutar pruebas prolongadas de vídeo, música y cambios rápidos entre ambos. Registrar memoria al inicio, tras calentamiento y al terminar.
-- [ ] Verificar instalación limpia, actualización, arranque sin herramientas opcionales y retorno a la versión estable. Comprobar que la detección se realiza en el equipo destino.
-- [ ] Documentar resultados por ruta, límites conocidos y cualquier hardware aún sin validar. Activar automáticamente solo las combinaciones verificadas.
+- [x] Verificar el flujo del instalador con dependencias simuladas, actualización de experimental a estándar, arranque sin EGL y retorno al enlace anterior.
+- [ ] Confirmar la ruta activa de la nueva versión en la Legion.
+- [x] Documentar resultados por ruta, límites conocidos y cualquier hardware aún sin validar. Activar automáticamente solo las combinaciones verificadas.
 
 **Aceptación** · Resultados trazables a una revisión, instalación reproducible y recuperación probada. La validación de la Legion debe hacerse físicamente en esa laptop.
 
@@ -159,13 +165,14 @@ V_AMPERE_VIDEO=1080 node_modules/.bin/electron scripts/benchmark.cjs
 
 Los modos forzados se usarán para comparar rutas equivalentes. Registrar cada valor junto a la resolución obtenida. Si una mejora solo funciona reduciendo calidad, se descarta para Automático.
 
-## 6. Orden de ejecución
+## 6. Validación restante
 
-Empezar por medir la Legion y el escritorio. Eliminar trabajo redundante y repetir las mediciones antes de abordar la interoperabilidad gráfica. Mantener cada entrega reversible. Si la ruta actual optimizada ya cumple los objetivos en un equipo, conservarla allí y reservar la ruta experimental para los casos en que aporte una ventaja demostrable.
+El informe predeterminado compara la tubería y la memoria compartida sin depender de EGL. `quick texture` queda disponible para el laboratorio. Quedan abiertos los escenarios de hardware, consumo, series prolongadas y sincronía que requieren mediciones adicionales. A 1080p24 el escritorio superó el objetivo de CPU. A 1080p60 mejoró la cadencia y quedan pendientes los objetivos de CPU y descartes.
 
+## 7. Instalación
 
-### 7. Resultado final
+La [actualización estándar](docs/install.md) instala en la misma ruta y cambia el enlace activo solo después de verificar la versión. Conserva la anterior para volver atrás. Cerrar V-Ampere y ejecutar con la misma cuenta, sin definir `V_AMPERE_TEXTURE`.
 
-La app en la Laptop se debera instalar con el mismo comando y asegurarnos de que el comando de instalacion reemplace los archivos anteriores del programa. Actualmente en la laptop esta instalada la version final sin comprobar rendimientos y mejoras de optimizacion.
-
-Aprovechar para mejorar las animaciones del comando de instalacion en la terminal para que sea mas vistozo, crear el logo en ASCII con el nombre de la App para dar la personalidad, agregar shimmers, spinners en braile y mas para los procesos de instalacion y verificacion
+```bash
+curl -fsSL --proto '=https' --connect-timeout 15 --retry 3 "https://raw.githubusercontent.com/RavenCore99/V-Ampere/V1/install.sh?v=$(date +%s)" | bash
+```

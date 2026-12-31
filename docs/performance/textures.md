@@ -114,3 +114,9 @@ En escritorio con NVIDIA 620.85.02 y `AMP_TEST_EGL_DEVICE=1`, un par de 8 s tras
 ### Comprobación corta de importación GBM en escritorio
 
 Con `AMP_TEST_GBM_IMPORT=1`, una pareja de 5 s tras 2 s de calentamiento a 1080p60 pasó de 2,337 a 0,624 s de CPU por segundo (−73,30 %), de 39,14 a 59,99 dibujos/s y de 106 a cero descartes. Una segunda pareja con el diagnóstico actualizado alcanzó 59,98 dibujos/s, cero descartes y un ahorro del 73,78 %. La prueba visual comprobó colores, opacidad, captura, subtítulos, halo y recuperación. Quedan pendientes las series largas de GBM y la verificación física en la Legion.
+
+### Tercera prueba de la Legion con corriente · revisión `d3339cc`
+
+El auxiliar seleccionó la GPU NVIDIA con controlador 580.196.11. Tanto GBM como EGLDevice devolvieron `0x3001` en eglInitialize. El registro de Mesa indica que no pudo crear la pantalla DRI2. No basta para atribuir la causa a un paquete. La recuperación siguió funcionando. En los 8,005 s de referencia, RGBA dibujó 187 cuadros (23,36/s), descartó 295 y consumió 1,646 s de CPU por segundo. No se obtuvo una pareja acelerada.
+
+La siguiente entrega prioriza la [ruta estable con memoria compartida](README.md). Su comparación integrada es la predeterminada. Para reproducir las pruebas de esta página en una instalación experimental hay que añadir `quick texture` o `full texture` al comando del informe.

@@ -66,7 +66,7 @@ export interface Diagnostics {
   mode:string;
   env?:{cpu:string;session:string;screen:{width:number;height:number};scale:number;
     devices:{id:string;driver:string;version:string}[];composition:string;adapter:string};
-  route?:{renderNode?:string;transport?:string;reason:string;software:boolean;decoder:string;source:number[];codec:string;profile:string;pixelFormat:string};
+  route?:{rgbaMode?:'shm'|'pipe';audioMonitor?:'mpv'|'pcm';renderNode?:string;transport?:string;reason:string;software:boolean;decoder:string;source:number[];codec:string;profile:string;pixelFormat:string};
   canvas?:number[];
   stats?:Playback['stats'];
 }
@@ -85,6 +85,7 @@ interface Desktop {
   cancelExport(): Promise<void>;
   onExportState(fn:(state: ExportState)=>void): ()=>void;
   onSeeking(fn:()=>void): ()=>void;
+  onLevel(fn:(level:number)=>void): ()=>void;
   onPCM(fn:(packet:{time:number; first:boolean; pcm:Int16Array})=>void): ()=>void;
   onEQ(fn:(ok:boolean)=>void): ()=>void;
   artColors(path:string): Promise<Uint8Array|null>;
@@ -100,7 +101,7 @@ interface Desktop {
   removeHistory(path: string, album: boolean): void;
   clearHistory(): void;
   languages(audio: string, sub: string): void;
-  control(name: 'aid' | 'sid' | 'audioDelay' | 'subDelay' | 'frame-step' | 'toggle' | 'stop' | 'seek' | 'volume' | 'mute', value?: number): void;
+  control(name: 'ack' | 'aid' | 'sid' | 'audioDelay' | 'subDelay' | 'frame-step' | 'toggle' | 'stop' | 'seek' | 'volume' | 'mute', value?: number): void;
   ready(): void;
   onLibrary(callback: (library: Library) => void): () => void;
   onState(callback: (playback: Playback) => void): () => void;

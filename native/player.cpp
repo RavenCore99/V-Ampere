@@ -1,10 +1,13 @@
 // One libmpv instance per selected file. Commands and status are line based.
-// FD 3 carries width, height (little-endian uint32) and opaque RGBA pixels.
+// FD 3 carries width and height (little-endian uint32). For software frames
+// bit 31 of width selects the shared surface on FD 4 over inline RGBA.
 #include <mpv/client.h>
 #include <mpv/render.h>
 #include <algorithm>
 #include <atomic>
 #include <sys/eventfd.h>
+#include <sys/mman.h>
+#include <fcntl.h>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -94,10 +97,17 @@ int main(int argc, char** argv) {
     mpv_set_option_string(mp, "volume", mix ? argv[2] : "0");
     mpv_set_option_string(mp, "mute", argv[3]);
     if (std::getenv("V_AMPERE_TEST_AUDIO")) mpv_set_option_string(mp, "ao", "null");
-    if (*argv[4]) {
-        std::string af = std::string("lavfi=[") + argv[4] + "]";
-        if (mpv_set_option_string(mp, "af", af.c_str()) < 0) return 7;
-    }
+    // Video only needs the speaker envelope. Music keeps its full PCM analysis.
+    const bool meter=std::getenv("AMP_VIDEO_LEVEL")!=nullptr;
+    auto filters=[meter](const std::string& graph){
+        std::string af=graph.empty()?"":"lavfi=["+graph+"]";
+        if(meter){
+            if(!af.empty())af+=",";
+            af+="@meter:lavfi=[astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=RMS_level]";
+        }
+        return af;
+    };
+    if ((*argv[4] || meter) && mpv_set_option_string(mp,"af",filters(argv[4]).c_str())<0)return 7;
     if (mpv_initialize(mp) < 0) return 3;
     mpv_render_context* renderer = nullptr;
 #ifdef AMP_TEXTURE
@@ -128,11 +138,16 @@ int main(int argc, char** argv) {
     std::cout.precision(15);
     std::string pending, seek_target;
 #ifndef AMP_TEXTURE
-    std::vector<uint32_t> pixels;
+    // One anonymous tmpfs surface per player. The renderer's ack fences reuse.
+    std::vector<uint32_t> fallback;
+    uint32_t* pixels=nullptr;
+    size_t mapped=0;
+    bool shared=std::getenv("AMP_FRAME_FD")!=nullptr;
 #endif
     int size[2] = {};
     bool ready = false, credit = true, dirty = false, running = true;
     int64_t next = 0;
+    unsigned pausedReports=0;
     // Keep the user's slider separate from mpv's temporary playback gain.
     double volume = std::stod(argv[2]), fade = 1;
     bool fadingOut = false;
@@ -153,7 +168,20 @@ int main(int argc, char** argv) {
         size[0] = width;
         size[1] = height;
 #ifndef AMP_TEXTURE
-        pixels.resize(width*height);
+        const size_t bytes=size_t(width)*height*4;
+        if(shared && mapped<bytes){
+            if(mapped)munmap(pixels,mapped);
+            mapped=0;
+            void* ptr=MAP_FAILED;
+            if(posix_fallocate(4,0,bytes)==0)
+                ptr=mmap(nullptr,bytes,PROT_READ|PROT_WRITE,MAP_SHARED,4,0);
+            if(ptr==MAP_FAILED)shared=false;
+            else {pixels=static_cast<uint32_t*>(ptr); mapped=bytes;}
+        }
+        if(!shared){
+            fallback.resize(width*height);
+            pixels=fallback.data();
+        }
 #endif
         dirty = true; // Repaint even when paused, subject to the same frame credit.
     };
@@ -227,7 +255,7 @@ int main(int argc, char** argv) {
                 }
                 else if (cmd == "frame-step") mpv_command_string(mp, "frame-step");
                 else if (cmd.starts_with("eq ")) {
-                    std::string af = cmd.size() == 3 ? "" : "lavfi=[" + cmd.substr(3) + "]";
+                    std::string af = filters(cmd.substr(3));
                     int result = mpv_set_property_string(mp, "af", af.c_str());
                     std::cout << (result < 0 ? "eq-error" : "eq-ok") << std::endl;
                 }
@@ -241,6 +269,7 @@ int main(int argc, char** argv) {
                 else if (cmd.starts_with("seek ")) {
                     seek_target = cmd.substr(5);
                 }
+                pausedReports=0;
                 next = 0;
             }
         }
@@ -265,6 +294,7 @@ int main(int argc, char** argv) {
             }
             if (ev->event_id == MPV_EVENT_SEEK) {
                 std::cout << "seeking" << std::endl;
+                pausedReports=0;
                 next = 0;
             }
             if (ev->event_id == MPV_EVENT_VIDEO_RECONFIG) {
@@ -306,15 +336,20 @@ int main(int argc, char** argv) {
                 {MPV_RENDER_PARAM_SW_SIZE, size},
                 {MPV_RENDER_PARAM_SW_FORMAT, const_cast<char*>("rgb0")},
                 {MPV_RENDER_PARAM_SW_STRIDE, &stride},
-                {MPV_RENDER_PARAM_SW_POINTER, pixels.data()}, {}
+                {MPV_RENDER_PARAM_SW_POINTER, pixels}, {}
             };
             if (mpv_render_context_render(renderer, params) < 0) return 6;
             auto rendered = trace ? mpv_get_time_us(mp) : 0;
             // rgb0 has unspecified padding. Force opacity in whole words for vectorization.
             constexpr uint32_t mask = __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ ? 0xff000000u : 0xffu;
-            for (auto& pixel : pixels) pixel |= mask;
+            const size_t count=size_t(size[0])*size[1];
+            // GCC -O2 vectorizes a multiple of four without a runtime tail check.
+            const size_t bulk=count-count%4;
+            for(size_t i=0;i<bulk;i++)pixels[i]|=mask;
+            for(size_t i=bulk;i<count;i++)pixels[i]|=mask;
             auto opaque = trace ? mpv_get_time_us(mp) : 0;
-            if (!send_all(size, sizeof size) || !send_all(pixels.data(), pixels.size()*4)) break;
+            uint32_t header[]={uint32_t(size[0]) | (shared?0x80000000u:0u),uint32_t(size[1])};
+            if (!send_all(header,sizeof header) || (!shared && !send_all(pixels,count*4))) break;
 #endif
             if (trace) {
                 renderUs += rendered-start;
@@ -339,19 +374,34 @@ int main(int argc, char** argv) {
             mpv_get_property(mp, "mute", MPV_FORMAT_FLAG, &mute);
             int64_t audio_index = -1;
             mpv_get_property(mp, "current-tracks/audio/ff-index", MPV_FORMAT_INT64, &audio_index);
+            double level=-1;
+            if(meter && !hidden && !paused && !mute && volume>0){
+                char* raw=mpv_get_property_string(mp,"af-metadata/meter/lavfi.astats.Overall.RMS_level");
+                if(raw){
+                    char* end=nullptr;
+                    const double db=std::strtod(raw,&end);
+                    if(end!=raw && !*end && db<=20)level=std::pow(10.,db/20.);
+                    mpv_free(raw);
+                }
+            }
             std::cout << "time " << number(mp, "time-pos") << ' ' << number(mp, "duration")
                       << ' ' << paused << ' ' << volume << ' ' << mute << ' ' << audio_index
                       << ' ' << number(mp, "current-tracks/audio/id") << ' ' << number(mp, "current-tracks/sub/id")
                       << ' ' << number(mp, "audio-delay") << ' ' << number(mp, "sub-delay")
                       << ' ' << number(mp, "audio-params/samplerate") << ' ' << number(mp, "audio-params/channel-count")
                       << ' ' << number(mp, "audio-bitrate") << ' ' << number(mp, "video-bitrate")
-                      << ' ' << number(mp, "container-fps") << ' ' << number(mp, "frame-drop-count");
+                      << ' ' << number(mp, "container-fps") << ' ' << number(mp, "frame-drop-count") << ' ' << level;
             if (trace) std::cout << ' ' << renderUs << ' ' << alphaUs << ' ' << sendUs << ' ' << sent
                                  << ' ' << number(mp,"decoder-frame-drop-count");
             std::cout << std::endl;
-            next = mpv_get_time_us(mp) + 120000;
+            if(!paused)pausedReports=0;
+            // Allow seeks and steps to settle before backing off idle reports.
+            next = mpv_get_time_us(mp) + (paused && ++pausedReports>3 ? 1000000 : 120000);
         }
     }
+#ifndef AMP_TEXTURE
+    if(mapped)munmap(pixels,mapped);
+#endif
     mpv_render_context_free(renderer);
     mpv_terminate_destroy(mp);
     close(events);
