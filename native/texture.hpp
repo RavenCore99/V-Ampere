@@ -15,6 +15,7 @@ struct Texture {
         EGLImageKHR image=nullptr;
         GLuint tex=0,target=0;
         int w=0,h=0;
+        gbm_bo* bo=nullptr;
     };
     // One outstanding transfer, four storage slots. Avoid writing into the
     // compositor's most recent scanout while it retires an imported image.
@@ -28,15 +29,36 @@ struct Texture {
     static constexpr int sw=192,sh=108;
     uint8_t reduced[sw*sh*4];
     static void* proc(void*,const char* name){return reinterpret_cast<void*>(eglGetProcAddress(name));}
+    bool direct=false,canImport=false;
+    bool error(const char* stage){
+        std::cerr<<"DMA-BUF failed at "<<stage<<" EGL=0x"<<std::hex<<eglGetError()<<std::dec<<std::endl;
+        return false;
+    }
     bool init(const char* path){
+        std::cerr<<"DMA-BUF node "<<path<<std::endl;
         device=open(path,O_RDWR|O_CLOEXEC);
-        if(device<0 || !(gbm=gbm_create_device(device)))return false;
+        if(device<0){perror("DMA-BUF open");return false;}
+        if(!(gbm=gbm_create_device(device)))return error("gbm_create_device");
         display=eglGetPlatformDisplayEXT(EGL_PLATFORM_GBM_KHR,gbm,nullptr);
-        if(!display || !eglInitialize(display,nullptr,nullptr) || !eglBindAPI(EGL_OPENGL_API))return false;
-        if(!epoxy_has_egl_extension(display,"EGL_MESA_image_dma_buf_export"))return false;
+        if(!display)return error("eglGetPlatformDisplayEXT");
+        if(!eglInitialize(display,nullptr,nullptr))return error("eglInitialize");
+        if(!eglBindAPI(EGL_OPENGL_API))return error("eglBindAPI");
+        const bool exportable=epoxy_has_egl_extension(display,"EGL_MESA_image_dma_buf_export");
+        direct=exportable && !std::getenv("AMP_TEST_GBM_IMPORT");
         context=eglCreateContext(display,EGL_NO_CONFIG_KHR,EGL_NO_CONTEXT,nullptr);
-        if(!context || !eglMakeCurrent(display,EGL_NO_SURFACE,EGL_NO_SURFACE,context))return false;
-        std::cerr<<"Texture device: "<<glGetString(GL_RENDERER)<<std::endl;
+        if(!context){
+            EGLint attrs[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_BIT,EGL_SURFACE_TYPE,EGL_PBUFFER_BIT,EGL_NONE};
+            EGLConfig config{};
+            EGLint count=0;
+            if(!eglChooseConfig(display,attrs,&config,1,&count)||!count)return error("eglChooseConfig");
+            context=eglCreateContext(display,config,EGL_NO_CONTEXT,nullptr);
+            if(!context)return error("eglCreateContext");
+        }
+        if(!eglMakeCurrent(display,EGL_NO_SURFACE,EGL_NO_SURFACE,context))return error("eglMakeCurrent");
+        canImport=epoxy_has_egl_extension(display,"EGL_EXT_image_dma_buf_import_modifiers") &&
+                  epoxy_has_gl_extension("GL_OES_EGL_image");
+        std::cerr<<"Texture device: "<<glGetString(GL_RENDERER)<<" export="<<exportable<<" import="<<canImport<<std::endl;
+        if(!direct && !canImport)return error("DMA-BUF extensions");
         glGenFramebuffers(1,&small);
         glBindFramebuffer(GL_FRAMEBUFFER,small);
         glGenRenderbuffers(1,&sample);
@@ -48,29 +70,51 @@ struct Texture {
         return ok;
     }
     void clear(Slot& slot){
-        auto& [dma,modifier,stride,offset,format,image,tex,target,w,h]=slot;
+        auto& [dma,modifier,stride,offset,format,image,tex,target,w,h,bo]=slot;
         if(target)glDeleteFramebuffers(1,&target);
         if(tex)glDeleteTextures(1,&tex);
         if(image)eglDestroyImageKHR(display,image);
         if(dma>=0)close(dma);
+        if(bo)gbm_bo_destroy(bo);
         slot=Slot{};
     }
     bool allocate(int width,int height){
-        auto& [dma,modifier,stride,offset,format,image,tex,target,w,h]=slots[cursor];
+        auto& [dma,modifier,stride,offset,format,image,tex,target,w,h,bo]=slots[cursor];
         if(w==width && h==height)return true;
         clear(slots[cursor]);
         w=width; h=height;
         glGenTextures(1,&tex);
         glBindTexture(GL_TEXTURE_2D,tex);
-        glTexStorage2D(GL_TEXTURE_2D,1,GL_RGBA8,w,h);
-        EGLint attrs[]={EGL_GL_TEXTURE_LEVEL_KHR,0,EGL_NONE};
-        image=eglCreateImageKHR(display,context,EGL_GL_TEXTURE_2D_KHR,
-            reinterpret_cast<EGLClientBuffer>(uintptr_t(tex)),attrs);
-        if(!image)return false;
-        int planes=0;
-        if(!eglExportDMABUFImageQueryMESA(display,image,&format,&planes,&modifier) || planes!=1)return false;
-        if(!eglExportDMABUFImageMESA(display,image,&dma,&stride,&offset))return false;
-        std::cerr<<"DMA format "<<std::hex<<format<<" mod "<<modifier<<std::dec<<" stride "<<stride<<std::endl;
+        if(direct){
+            glTexStorage2D(GL_TEXTURE_2D,1,GL_RGBA8,w,h);
+            EGLint attrs[]={EGL_GL_TEXTURE_LEVEL_KHR,0,EGL_NONE};
+            image=eglCreateImageKHR(display,context,EGL_GL_TEXTURE_2D_KHR,
+                reinterpret_cast<EGLClientBuffer>(uintptr_t(tex)),attrs);
+            if(!image)return error("eglCreateImageKHR texture");
+            int planes=0;
+            if(!eglExportDMABUFImageQueryMESA(display,image,&format,&planes,&modifier) || planes!=1)return error("eglExportDMABUFImageQueryMESA");
+            if(!eglExportDMABUFImageMESA(display,image,&dma,&stride,&offset))return error("eglExportDMABUFImageMESA");
+        }else{
+            // Allocate the shareable plane first on EGL drivers without MESA export.
+            format=GBM_FORMAT_ARGB8888;
+            bo=gbm_bo_create(gbm,w,h,format,GBM_BO_USE_RENDERING);
+            if(!bo || gbm_bo_get_plane_count(bo)!=1)return error("GBM single plane");
+            dma=gbm_bo_get_fd(bo);
+            if(dma<0)return error("gbm_bo_get_fd");
+            modifier=gbm_bo_get_modifier(bo);
+            stride=gbm_bo_get_stride(bo);
+            offset=gbm_bo_get_offset(bo,0);
+            EGLint attrs[]={EGL_WIDTH,w,EGL_HEIGHT,h,EGL_LINUX_DRM_FOURCC_EXT,format,
+                EGL_DMA_BUF_PLANE0_FD_EXT,dma,EGL_DMA_BUF_PLANE0_OFFSET_EXT,offset,
+                EGL_DMA_BUF_PLANE0_PITCH_EXT,stride,
+                EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT,EGLint(modifier),
+                EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT,EGLint(modifier>>32),EGL_NONE};
+            image=eglCreateImageKHR(display,EGL_NO_CONTEXT,EGL_LINUX_DMA_BUF_EXT,nullptr,attrs);
+            if(!image)return error("eglCreateImageKHR GBM");
+            glEGLImageTargetTexture2DOES(GL_TEXTURE_2D,image);
+            if(glGetError()!=GL_NO_ERROR)return error("glEGLImageTargetTexture2DOES");
+        }
+        std::cerr<<(direct?"EGL export":"GBM import")<<" DMA format "<<std::hex<<format<<" mod "<<modifier<<std::dec<<" stride "<<stride<<std::endl;
         if(format!=GBM_FORMAT_ARGB8888 && format!=GBM_FORMAT_ABGR8888)return false;
         glGenFramebuffers(1,&target);
         glBindFramebuffer(GL_FRAMEBUFFER,target);
@@ -81,8 +125,14 @@ struct Texture {
     }
     bool draw(mpv_render_context* renderer,int* size){
         cursor=(cursor+1)%4;
-        const auto& [dma,modifier,stride,offset,format,image,tex,target,w,h]=slots[cursor];
-        if(!allocate(size[0],size[1]))return false;
+        const auto& [dma,modifier,stride,offset,format,image,tex,target,w,h,bo]=slots[cursor];
+        if(!allocate(size[0],size[1])){
+            if(!direct || !canImport)return error("framebuffer allocation");
+            direct=false;
+            clear(slots[cursor]);
+            std::cerr<<"Retry with GBM import"<<std::endl;
+            if(!allocate(size[0],size[1]))return error("GBM framebuffer allocation");
+        }
         mpv_opengl_fbo fbo{int(target),w,h,GL_RGBA8};
         mpv_render_param params[]={{MPV_RENDER_PARAM_OPENGL_FBO,&fbo},{}};
         if(mpv_render_context_render(renderer,params)<0)return false;
@@ -95,7 +145,7 @@ struct Texture {
         return glGetError()==GL_NO_ERROR;
     }
     bool publish(){
-        const auto& [dma,modifier,stride,offset,format,image,tex,target,w,h]=slots[cursor];
+        const auto& [dma,modifier,stride,offset,format,image,tex,target,w,h,bo]=slots[cursor];
         char byte=0;
         iovec data{&byte,1};
         alignas(cmsghdr) char control[CMSG_SPACE(sizeof(int))]{};

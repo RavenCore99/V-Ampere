@@ -17,14 +17,16 @@ report=$(mktemp -d "$reports/performance.XXXXXXXX")
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 export TMPDIR="$scratch" AMP_COMPARE=1 AMP_WINDOWED=1 AMP_CLIP=1080-60 V_AMPERE_VIDEO=1080
-unset AMP_FIXTURE_DIR AMP_FIRST_RUN AMP_RENDER_NODE V_AMPERE_TRACE ELECTRON_RUN_AS_NODE
+unset AMP_FIXTURE_DIR AMP_FIRST_RUN V_AMPERE_TRACE ELECTRON_RUN_AS_NODE
 export AMP_REPORT_DIR="$report"
 if [[ -f ../revision ]]; then cp ../revision "$report/revision"; fi
 echo "Informe local en $report"
 echo 'Mantén la ventana visible y sin cambiar de tamaño hasta que termine la prueba.'
 node_modules/electron/dist/electron scripts/benchmark.cjs >"$report/benchmark.log" 2>&1 || {
-  tail -12 "$report/benchmark.log" >&2
-  echo 'Prueba incompleta. Consulta benchmark.log en la carpeta del informe.' >&2
+  {
+    echo 'Prueba incompleta. No se calcula el ahorro de CPU. Consulta benchmark.log.'
+    grep -E '^(DMA-BUF|Texture device|Texture transport|Retry with|Error:)' "$report/benchmark.log" | tail -12 || true
+  } | tee "$report/summary.txt" >&2
   exit 1
 }
 node scripts/texture-report.cjs "$report/results.jsonl" 2>&1 | tee "$report/summary.txt"

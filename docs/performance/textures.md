@@ -1,6 +1,6 @@
 # Texturas compartidas en Linux
 
-La opción de laboratorio mantiene el vídeo en una superficie OpenGL exportada por EGL. El proceso nativo de libmpv envía el descriptor DMA-BUF mediante SCM_RIGHTS a un socket privado que crea el proceso principal. Electron importa el plano y entrega un VideoFrame al preload aislado. El renderer dibuja mediante ImageBitmap sobre el Canvas existente. La API [sharedTexture de Electron](https://www.electronjs.org/docs/latest/api/shared-texture) es experimental.
+La opción de laboratorio mantiene el vídeo en una superficie OpenGL compartida mediante EGL. El proceso nativo de libmpv envía el descriptor DMA-BUF mediante SCM_RIGHTS a un socket privado que crea el proceso principal. Electron importa el plano y entrega un VideoFrame al preload aislado. El renderer dibuja mediante ImageBitmap sobre el Canvas existente. La API [sharedTexture de Electron](https://www.electronjs.org/docs/latest/api/shared-texture) es experimental.
 
 La ruta está desactivada por defecto. Se limita a vídeos locales. Compatibilidad, audio y red conservan su ruta anterior. Si faltan los módulos opcionales, falla la importación o vence la espera de liberación, se conserva o recupera la ruta RGBA. El panel de rendimiento identifica el transporte activo. El prototipo no cambia la configuración global del sistema.
 
@@ -36,7 +36,7 @@ El benchmark alterna RGBA y DMA-BUF sobre un único archivo, sin recodificar ent
 
 ## Límites y propiedad de los recursos
 
-- El auxiliar requiere EGL con exportación de imágenes DMA-BUF y un formato de un plano ARGB8888 o ABGR8888. Transmite paso de línea, desplazamiento y modificador de 64 bits sin convertirlo a un número JS de precisión limitada. Se rechazan otros formatos. La salida es SDR de 8 bits.
+- El auxiliar intenta exportar una textura mediante EGL_MESA_image_dma_buf_export. Si falta la extensión o falla la asignación, puede reservar un plano ARGB8888 en GBM e importarlo en OpenGL con EGL_EXT_image_dma_buf_import_modifiers y GL_OES_EGL_image. Ambas rutas requieren un plano ARGB8888 o ABGR8888. Transmite paso de línea, desplazamiento y modificador de 64 bits sin convertirlo a un número JS de precisión limitada. Se rechazan otros formatos. La salida es SDR de 8 bits.
 - El adaptador nativo recibe el descriptor con cierre automático al ejecutar otro proceso. El proceso principal cierra su copia tras enviarla a Electron. El preload cierra el bitmap y el VideoFrame y libera la referencia importada. La siguiente escritura depende de la liberación de referencias de Electron. Se mantiene un solo envío pendiente.
 - Las cuatro superficies se rotan porque reutilizar inmediatamente una única superficie produjo imágenes negras en el compositor incluso con muestras del halo válidas. Cada superficie se reasigna al cambiar de tamaño. Cuatro texturas RGBA8 de 1920 × 1080 representan unos 31,6 MiB antes de alineación y búferes internos. El proceso nativo y el compositor pueden consumir memoria adicional.
 - El halo recibe una muestra de 192 × 108 con filtrado lineal. Son 82 944 bytes frente a 8 294 400 de un cuadro RGBA a 1080p. El valor de bytes del benchmark mide los píxeles transferidos a JS, sin descriptores ni tráfico interno de la GPU. La muestra mantiene el análisis de bordes, bandas negras, títulos y luminancia con menor precisión espacial. La captura PNG lee el Canvas a resolución completa solo bajo demanda.
@@ -95,3 +95,14 @@ El [instalador experimental](../install.md#test-the-experimental-linux-texture-b
 Cuando falla DMA-BUF y la ruta RGBA consigue reproducir, se evita el reintento de texturas durante 24 horas para la misma familia de contenido y entorno. Las reproducciones posteriores por RGBA no prolongan ese plazo. Restablecer detección vacía la caché. La preferencia Compatibilidad sigue disponible.
 
 Para obtener la serie local, usar [la prueba integrada](../install.md#compare-both-routes-on-the-laptop). El resultado incluye la revisión de la instalación remota y tres muestras de memoria RSS por proceso. Los informes se conservan localmente al cerrar el perfil temporal.
+
+
+### Legion con corriente · revisión `a159585`
+
+CachyOS en Wayland, escala 1, i5-7300HQ, Intel i915 y NVIDIA 580.196.11. Electron usó el adaptador NVIDIA. La primera ventana estable de 8,01 s con H.264 1080p60, lienzo 1920 × 1080 y área visible 1254 × 699 registró 157 dibujos (19,6/s), 319 descartes, p95 de 81,3 ms y p99 de 101,5 ms. RGBA con nvdec-copy consumió 1,496 s de CPU por segundo y transfirió unos 162,6 MB/s a JS.
+
+La segunda pasada recuperó RGBA. El registro anterior no permite determinar la etapa que falló. Falta una pareja válida para calcular el ahorro. En la siguiente prueba, revisar `DMA-BUF node`, `Texture device` y `EGL export` o `GBM import` en benchmark.log. Una recuperación durante el calentamiento detiene la comparación y guarda el diagnóstico en fallback.json. El resumen conserva el error sin computar un ahorro. Para investigar otro adaptador en una prueba aparte se puede definir `AMP_RENDER_NODE` con el nodo verificado previamente.
+
+### Comprobación corta de importación GBM en escritorio
+
+Con `AMP_TEST_GBM_IMPORT=1`, una pareja de 5 s tras 2 s de calentamiento a 1080p60 pasó de 2,337 a 0,624 s de CPU por segundo (−73,30 %), de 39,14 a 59,99 dibujos/s y de 106 a cero descartes. Una segunda pareja con el diagnóstico actualizado alcanzó 59,98 dibujos/s, cero descartes y un ahorro del 73,78 %. La prueba visual comprobó colores, opacidad, captura, subtítulos, halo y recuperación. Quedan pendientes las series largas de GBM y la verificación física en la Legion.

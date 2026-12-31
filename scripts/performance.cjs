@@ -49,6 +49,9 @@ async function check(){
     policy.env=saved;
   }
   assert(!policy.choose({...item,codec:'vp9'}).textureBlocked);
+  delete policy.entries[0].textureVersion;
+  assert(!policy.choose(item).textureBlocked);
+  policy.record(key,false,'nvdec-copy',true);
   policy.entries[0].until=Date.now()-1;
   assert(!policy.choose(item).textureBlocked);
   policy.record(key,true,'no');

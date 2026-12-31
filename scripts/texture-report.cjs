@@ -10,6 +10,8 @@ for(let i=0;i<rows.length;i+=2){
   assert.equal(a.diagnostics.route.transport,'rgba');
   assert.equal(b.diagnostics.route.transport,'dma-buf');
   assert.equal(b.frames,b.textures);
+  assert.equal(b.diagnostics.route.renderNode,rows[1].diagnostics.route.renderNode,'Changed DMA-BUF device');
+  assert.deepEqual(a.diagnostics.env,rows[0].diagnostics.env,'Changed environment');
   assert(!runs.has(a.run));
   runs.add(a.run);
   for(const x of [a,b]){
@@ -28,6 +30,15 @@ for(let i=0;i<rows.length;i+=2){
 }
 console.table(summary.map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,+v.toFixed(3)]))));
 const mean=k=>summary.reduce((total,r)=>total+r[k],0)/summary.length;
-console.log('Mean CPU reduction (%)', (100*(1-mean('cpuDMA')/mean('cpuRGBA'))).toFixed(2));
+const reduction=100*(1-mean('cpuDMA')/mean('cpuRGBA'));
+const accelerated=rows.filter((_,i)=>i%2===1);
+const expected=accelerated.reduce((n,r)=>n+r.progress*r.diagnostics.stats.fps,0);
+const dropRate=100*accelerated.reduce((n,r)=>n+r.drops,0)/expected;
+console.log('Mean CPU reduction (%)', reduction.toFixed(2));
+console.log('Meta CPU ≥20 %',reduction>=20?'alcanzada en la muestra':'pendiente');
+console.log('Descartes DMA-BUF sobre cuadros esperados (%)',dropRate.toFixed(4));
+if(!(dropRate<0.1) || mean('p95DMA')>mean('p95RGBA') || mean('p99DMA')>mean('p99RGBA'))
+  console.warn('Revisar fluidez. Los descartes o los tiempos p95/p99 superan el criterio.');
+console.log('Falta verificar calidad visual, sincronía, energía y estabilidad en el equipo.');
 if(runs.size<3 || rows.some(r=>r.warmup<30||r.seconds<120))
   console.warn('Short series. Repeat with 30 s warm-up and three 120 s windows per route.');

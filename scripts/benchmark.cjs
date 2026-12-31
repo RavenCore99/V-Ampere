@@ -128,6 +128,13 @@ app.once('browser-window-created',(_,win)=>{
     }
     const startup=memory();
     await delay(warmup*1000);
+    function validateRoute(diagnostics,mixed=false){
+      const expected=texture==='1'?'dma-buf':'rgba';
+      if(!mixed && diagnostics?.route?.transport===expected)return;
+      fs.writeFileSync(join(output,'fallback.json'),JSON.stringify({run,expected,diagnostics,mixed},null,2));
+      throw Error('Unexpected transport: '+expected+' → '+diagnostics?.route?.transport+' '+diagnostics?.route?.reason);
+    }
+    if(compare)validateRoute(await js('amp.performance()'));
     const dimensions=await js('(()=>{const c=document.querySelector("#video-frame");return [c.width,c.height,c.clientWidth,c.clientHeight]})()');
     const warm=memory();
     const before=snapshot(app);
@@ -168,7 +175,7 @@ app.once('browser-window-created',(_,win)=>{
       if(matches<4)throw Error('Incorrect output colors: '+JSON.stringify(colors));
       if(!i)fs.writeFileSync(join(output,record.clip+'-'+texture+'-'+run+'.png'),bitmap.toPNG());
     }
-    if((texture==='1' && record.textures!==record.frames)||(texture==='0' && record.textures))throw Error('Unexpected transport: '+record.diagnostics?.route?.reason);
+    validateRoute(record.diagnostics,texture==='1'?record.textures!==record.frames:!!record.textures);
     console.log(JSON.stringify(record));
     clearTimeout(watchdog);
     fs.appendFileSync(join(output,'results.jsonl'),JSON.stringify(record)+'\n');

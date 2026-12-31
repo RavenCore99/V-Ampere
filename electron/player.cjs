@@ -114,7 +114,10 @@ class Player {
       route.reason='Prueba de textura compartida mediante EGL y DMA-BUF.';
       this.send('texture-generation',generation);
       require('node:fs').closeSync(texture.peer);
-      child.once('close',()=>texture.close());
+      child.once('close',(code,signal)=>{
+        if(code || (signal && signal!=='SIGTERM'))console.warn('DMA-BUF player exit',code,signal);
+        texture.close();
+      });
     }
     this.update({...trackDefaults,network:!!item.network,path:item.path,position:0,duration:item.duration,paused:false,ended:false,error:''});
     if(this.hidden)child.stdin.write('hide\n');

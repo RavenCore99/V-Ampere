@@ -108,7 +108,10 @@ Las [mediciones históricas](docs/playback/README.md) corresponden a otro equipo
 
 ### Entrega 5 · Validación visual, instalación y recuperación
 
-**Prueba en destino** · La [instalación experimental](docs/install.md#test-the-experimental-linux-texture-backend) incluye una comparación reproducible con perfil aislado y registro de memoria al inicio, después del calentamiento y al final. Queda pendiente recopilar y revisar los informes físicos de la Legion con batería y corriente.
+**Prueba en destino** · La [instalación experimental](docs/install.md#test-the-experimental-linux-texture-backend) incluye una comparación reproducible con perfil aislado y registro de memoria al inicio, después del calentamiento y al final. La [primera prueba de la Legion con corriente](docs/performance/textures.md#legion-con-corriente--revisión-a159585) midió 19,6 dibujos/s y 319 descartes en 8 s con RGBA. DMA-BUF volvió a RGBA. Falta medir una pareja válida antes de evaluar la meta del 20 %.
+
+- [x] Añadir importación GBM cuando no se pueda exportar la textura por EGL y verificar en escritorio que la recuperación quede fuera de la comparación.
+- [ ] Repetir la prueba rápida en la Legion y comprobar el nodo, el método de intercambio y el decodificador. Si funciona, completar las series con corriente y batería.
 
 **Archivos** · [scripts/smoke.cjs](scripts/smoke.cjs), [scripts/home.cjs](scripts/home.cjs), [scripts/images.cjs](scripts/images.cjs), [scripts/nocturne.cjs](scripts/nocturne.cjs), [scripts/crossfade.cjs](scripts/crossfade.cjs), [install.sh](install.sh) y [docs/install.md](docs/install.md).
 
