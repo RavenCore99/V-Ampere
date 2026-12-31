@@ -6,6 +6,7 @@
 #include <sys/socket.h>
 #include <fcntl.h>
 #include <cstring>
+#include <filesystem>
 
 struct Texture {
     struct Slot {
@@ -34,14 +35,50 @@ struct Texture {
         std::cerr<<"DMA-BUF failed at "<<stage<<" EGL=0x"<<std::hex<<eglGetError()<<std::dec<<std::endl;
         return false;
     }
+    bool initDevice(const char* path){
+        // Bypass EGL's GBM platform without switching GPUs on hybrid laptops.
+        auto has=[](const char* ext){return epoxy_has_egl_extension(EGL_NO_DISPLAY,ext);};
+        if(!has("EGL_EXT_platform_device") || !(has("EGL_EXT_device_base") ||
+            (has("EGL_EXT_device_enumeration") && has("EGL_EXT_device_query"))))
+            return error("EGL device extensions");
+        EGLint count=0;
+        if(!eglQueryDevicesEXT(0,nullptr,&count) || count<=0)return error("eglQueryDevicesEXT count");
+        std::vector<EGLDeviceEXT> devices(count);
+        if(!eglQueryDevicesEXT(count,devices.data(),&count))return error("eglQueryDevicesEXT");
+        namespace fs=std::filesystem;
+        const auto sysDevice=[](const char* node){
+            return fs::path("/sys/class/drm")/fs::path(node).filename()/"device";
+        };
+        for(int i=0;i<count;i++){
+            const auto gpu=devices[i];
+            const char* extensions=eglQueryDeviceStringEXT(gpu,EGL_EXTENSIONS);
+            if(!extensions)continue;
+            // Older libepoxy headers omit EGL_DRM_RENDER_NODE_FILE_EXT.
+            constexpr EGLint renderNodeFile=0x3377;
+            const char* node=strstr(extensions,"EGL_EXT_device_drm_render_node")?
+                eglQueryDeviceStringEXT(gpu,renderNodeFile):nullptr;
+            if(!node && strstr(extensions,"EGL_EXT_device_drm"))
+                node=eglQueryDeviceStringEXT(gpu,EGL_DRM_DEVICE_FILE_EXT);
+            std::error_code ec;
+            if(!node || (strcmp(node,path) && !fs::equivalent(sysDevice(node),sysDevice(path),ec)))continue;
+            std::cerr<<"DMA-BUF EGLDevice "<<node<<std::endl;
+            display=eglGetPlatformDisplayEXT(EGL_PLATFORM_DEVICE_EXT,gpu,nullptr);
+            if(!display || !eglInitialize(display,nullptr,nullptr))return error("eglInitialize device");
+            return true;
+        }
+        return error("no matching EGLDevice");
+    }
     bool init(const char* path){
         std::cerr<<"DMA-BUF node "<<path<<std::endl;
         device=open(path,O_RDWR|O_CLOEXEC);
         if(device<0){perror("DMA-BUF open");return false;}
-        if(!(gbm=gbm_create_device(device)))return error("gbm_create_device");
-        display=eglGetPlatformDisplayEXT(EGL_PLATFORM_GBM_KHR,gbm,nullptr);
-        if(!display)return error("eglGetPlatformDisplayEXT");
-        if(!eglInitialize(display,nullptr,nullptr))return error("eglInitialize");
+        gbm=gbm_create_device(device);
+        if(gbm && !std::getenv("AMP_TEST_EGL_DEVICE"))
+            display=eglGetPlatformDisplayEXT(EGL_PLATFORM_GBM_KHR,gbm,nullptr);
+        if(!display || !eglInitialize(display,nullptr,nullptr)){
+            if(!std::getenv("AMP_TEST_EGL_DEVICE"))error(gbm?"eglInitialize GBM":"gbm_create_device");
+            if(!initDevice(path))return false;
+        }
         if(!eglBindAPI(EGL_OPENGL_API))return error("eglBindAPI");
         const bool exportable=epoxy_has_egl_extension(display,"EGL_MESA_image_dma_buf_export");
         direct=exportable && !std::getenv("AMP_TEST_GBM_IMPORT");
@@ -55,7 +92,7 @@ struct Texture {
             if(!context)return error("eglCreateContext");
         }
         if(!eglMakeCurrent(display,EGL_NO_SURFACE,EGL_NO_SURFACE,context))return error("eglMakeCurrent");
-        canImport=epoxy_has_egl_extension(display,"EGL_EXT_image_dma_buf_import_modifiers") &&
+        canImport=gbm && epoxy_has_egl_extension(display,"EGL_EXT_image_dma_buf_import_modifiers") &&
                   epoxy_has_gl_extension("GL_OES_EGL_image");
         std::cerr<<"Texture device: "<<glGetString(GL_RENDERER)<<" export="<<exportable<<" import="<<canImport<<std::endl;
         if(!direct && !canImport)return error("DMA-BUF extensions");

@@ -40,6 +40,7 @@ function candidates(devices,codec){
   })[d.id?.split(':')[0]]).filter(Boolean))];
 }
 
+const textureVersion=3;
 class Policy {
   constructor(dir){
     this.file=join(dir,'performance.json');
@@ -66,8 +67,8 @@ class Policy {
     const key=video&&this.env?createHash('sha256').update(JSON.stringify([1,this.env,codec,profile,pixelFormat,width,height,rate])).digest('hex'):null;
     const cached=this.entries.find(e=>e.key===key&&e.until>Date.now());
     const software=this.mode==='compat'||!!cached?.failed;
-    // Entries before the GBM import path only tested EGL export.
-    const textureBlocked=!!cached?.textureFailed && cached.textureVersion===2;
+    // Retry texture failures after changing the EGL initialization paths.
+    const textureBlocked=!!cached?.textureFailed && cached.textureVersion===textureVersion;
     return {key,software,textureBlocked,candidates:candidates(this.env?.devices||[],codec),
       reason:this.mode==='compat'?'Compatibilidad manual':software?'Fallo anterior con auto-safe':
         textureBlocked?'Fallo anterior de DMA-BUF. Se usa la ruta RGBA hasta restablecer la detección o vencer la caché.':
@@ -77,8 +78,8 @@ class Policy {
     if(!key)return;
     const previous=this.entries.find(e=>e.key===key&&e.until>Date.now());
     // Successful RGBA playback must not erase or extend a failed GPU trial.
-    if(previous?.textureFailed && previous.textureVersion===2 && !failed && !textureFailed)return;
-    this.entries=[{key,failed,decoder,textureFailed,textureVersion:2,until:Date.now()+86400000},...this.entries.filter(e=>e.key!==key)].slice(0,64);
+    if(previous?.textureFailed && previous.textureVersion===textureVersion && !failed && !textureFailed)return;
+    this.entries=[{key,failed,decoder,textureFailed,textureVersion,until:Date.now()+86400000},...this.entries.filter(e=>e.key!==key)].slice(0,64);
     this.save();
   }
 }

@@ -20,6 +20,10 @@ export TMPDIR="$scratch" AMP_COMPARE=1 AMP_WINDOWED=1 AMP_CLIP=1080-60 V_AMPERE_
 unset AMP_FIXTURE_DIR AMP_FIRST_RUN V_AMPERE_TRACE ELECTRON_RUN_AS_NODE
 export AMP_REPORT_DIR="$report"
 if [[ -f ../revision ]]; then cp ../revision "$report/revision"; fi
+# Record only graphics dependencies relevant to EGL initialization.
+if command -v pacman >/dev/null; then
+  pacman -Q libglvnd mesa libepoxy egl-gbm nvidia-utils nvidia-580xx-utils >"$report/graphics.txt" 2>/dev/null || true
+fi
 echo "Informe local en $report"
 echo 'Mantén la ventana visible y sin cambiar de tamaño hasta que termine la prueba.'
 node_modules/electron/dist/electron scripts/benchmark.cjs >"$report/benchmark.log" 2>&1 || {

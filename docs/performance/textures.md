@@ -103,6 +103,14 @@ CachyOS en Wayland, escala 1, i5-7300HQ, Intel i915 y NVIDIA 580.196.11. Electro
 
 La segunda pasada recuperó RGBA. El registro anterior no permite determinar la etapa que falló. Falta una pareja válida para calcular el ahorro. En la siguiente prueba, revisar `DMA-BUF node`, `Texture device` y `EGL export` o `GBM import` en benchmark.log. Una recuperación durante el calentamiento detiene la comparación y guarda el diagnóstico en fallback.json. El resumen conserva el error sin computar un ahorro. Para investigar otro adaptador en una prueba aparte se puede definir `AMP_RENDER_NODE` con el nodo verificado previamente.
 
+### Segunda prueba de la Legion con corriente · revisión `8ee46e1`
+
+Con la misma configuración, RGBA con nvdec-copy dibujó 195 cuadros en 8,01 s (24,34/s), con 284 descartes, 1,630 s de CPU por segundo, p95 de 50,3 ms y p99 de 54,1 ms. El intento de DMA-BUF abrió el nodo NVIDIA y falló en `eglInitialize` con `0x3001` antes de seleccionar exportación o importación. El reproductor recuperó RGBA. Los dos informes contienen solo muestras estables. La diferencia de cadencia entre ellas no mide el efecto de GBM.
+
+El auxiliar ahora intenta inicializar EGL mediante EGLDevice si la plataforma GBM falla. Verifica el nodo DRM o la correspondencia en sysfs antes de aceptar una tarjeta. Si no encuentra la GPU solicitada, se mantiene la recuperación por RGBA. El registro `DMA-BUF EGLDevice` indica el intento y `Texture device` confirma el contexto. El diagnóstico de CachyOS guarda las versiones de paquetes gráficos en graphics.txt. La ausencia de una variante del controlador es normal si está instalada la otra.
+
+En escritorio con NVIDIA 620.85.02 y `AMP_TEST_EGL_DEVICE=1`, un par de 8 s tras 3 s de calentamiento registró 2,297 → 0,626 s de CPU por segundo (−72,74 %), 38,60 → 59,995 dibujos/s y 172 → 0 descartes con exportación EGL. La combinación de EGLDevice e importación GBM pasó además la prueba visual. Falta verificar ambas vías en la Legion.
+
 ### Comprobación corta de importación GBM en escritorio
 
 Con `AMP_TEST_GBM_IMPORT=1`, una pareja de 5 s tras 2 s de calentamiento a 1080p60 pasó de 2,337 a 0,624 s de CPU por segundo (−73,30 %), de 39,14 a 59,99 dibujos/s y de 106 a cero descartes. Una segunda pareja con el diagnóstico actualizado alcanzó 59,98 dibujos/s, cero descartes y un ahorro del 73,78 %. La prueba visual comprobó colores, opacidad, captura, subtítulos, halo y recuperación. Quedan pendientes las series largas de GBM y la verificación física en la Legion.
