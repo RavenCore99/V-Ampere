@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 export XDG_DATA_HOME="$root/data" XDG_BIN_HOME="$root/bin" TERM=xterm-256color
-unset V_AMPERE_DATA_HOME NO_COLOR V_AMPERE_MOTION
+unset V_AMPERE_TEXTURE V_AMPERE_DATA_HOME NO_COLOR V_AMPERE_MOTION
 mkdir "$root/mock"
 cp install.sh "$root/"
 cd "$root"
@@ -44,7 +44,19 @@ else
   echo html >dist/index.html
   echo image >assets/brand/logo.png
   ln -s /usr/bin/true node_modules/.v-ampere/player
-  ln -s /usr/bin/true node_modules/electron/dist/electron
+  if [[ ${V_AMPERE_TEXTURE:-0} == 1 && -z ${BAD_GPU:-} ]]; then
+    ln -s /usr/bin/true node_modules/.v-ampere/player-gl
+    echo addon >node_modules/.v-ampere/descriptor.node
+    mkdir -p scripts
+    for file in scripts/{check-performance.sh,benchmark.cjs,metrics.cjs,texture-report.cjs}; do echo mock >"$file"; done
+  fi
+  cat >node_modules/electron/dist/electron <<'APP'
+#!/bin/bash
+if [[ ${ELECTRON_RUN_AS_NODE:-0} != 1 ]]; then
+  [[ ${V_AMPERE_TEXTURE:-0} == "${EXPECTED_TEXTURE:-0}" ]]
+fi
+APP
+  chmod +x node_modules/electron/dist/electron
 fi
 MOCK
 chmod +x "$root"/mock/*
@@ -63,4 +75,17 @@ if BROKEN=1 NO_COLOR=1 script -qec 'cat install.sh | bash' /dev/null >"$root/fai
 grep -q '×  Download V1' "$root/failure"
 ! grep -q '⠋' "$root/failure"
 [[ $(readlink "$base/current") == "$current" && $(ls -1 "$base/releases" | wc -l) == 1 ]]
-echo 'PASS package selection, interactive prompts, animation, desktop entry and failed update recovery'
+grep -qF '__  __ ____' "$root/tty"
+if BAD_GPU=1 V_AMPERE_TEXTURE=1 script -qec 'cat install.sh | bash' /dev/null >"$root/bad-gpu"; then exit 1; fi
+grep -q '×  Verify runtime' "$root/bad-gpu"
+[[ $(readlink "$base/current") == "$current" ]]
+NO_COLOR=1 script -qec 'cat install.sh | V_AMPERE_TEXTURE=1 bash' /dev/null >"$root/update"
+grep -q 'Update current installation' "$root/update"
+[[ $(readlink "$base/current") != "$current" && $(readlink "$base/previous") == "$current" ]]
+EXPECTED_TEXTURE=1 "$XDG_BIN_HOME/v-ampere"
+V_AMPERE_TEXTURE=0 "$XDG_BIN_HOME/v-ampere"
+ln -s "$(readlink -f "$base/previous")" "$base/rollback.$$"
+mv -Tf "$base/rollback.$$" "$base/current"
+[[ $(readlink "$base/current") == "$current" ]]
+"$XDG_BIN_HOME/v-ampere"
+echo 'PASS package selection, interactive prompts, animation, desktop entry, update, failure recovery and rollback'

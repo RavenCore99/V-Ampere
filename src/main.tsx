@@ -1,3 +1,4 @@
+import {PerformanceSettings} from './PerformanceSettings';
 import {useEdgePanel} from './useEdgePanel';
 import {useVideoLaunch} from './VideoLaunch';
 import {Home} from './Home';
@@ -15,7 +16,7 @@ import {
   Pause, PictureInPicture2, Pin, Play, Plus, Repeat, Repeat1, Search, Settings2, Shuffle,
   SkipBack, SkipForward, Square, SquareMinus, Volume2, VolumeX, X,
 } from 'lucide-react';
-import { type ComponentProps, type CSSProperties, type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, type ComponentProps, type CSSProperties, type DragEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import cover from '../assets/brand/cover.png';
 import logo from '../assets/brand/logo.png';
@@ -55,9 +56,9 @@ function Slider({ label, fill, ...props }: ComponentProps<'input'> & { label: st
   return <input type="range" aria-label={label} className="slider" style={{ '--fill': `${fill}%` } as CSSProperties} {...props} />;
 }
 
-function Artwork({ item }: { item?: MediaItem }) {
+const Artwork=memo(function Artwork({ item }: { item?: MediaItem }) {
   return <span className="artwork">{item?.art ? <img src={item.art} alt="" loading="lazy" /> : item?.kind === 'video' ? <Film /> : <Music2 />}</span>;
-}
+});
 
 function Empty({ icon: Icon, title, children }: { icon: typeof Music2; title: string; children?: React.ReactNode }) {
   return <div className="empty"><span className="empty-icon"><Icon size={22} /></span><strong>{title}</strong>{children}</div>;
@@ -136,7 +137,8 @@ function App() {
         path = state.path;
         setPlayback(state);
       }),
-      desktop.onFrame(({ width, height, rgba }) => {
+      desktop.onFrame(({ width, height, rgba,texture,resized:changed }) => {
+        if(texture)return light.frame(rgba,!!changed,192,108);
         const target = canvas.current;
         if (!target || !width || !height || rgba.byteLength !== width * height * 4) return;
         const resized = target.width !== width || target.height !== height;
@@ -366,6 +368,20 @@ function App() {
   const albumColors = useAlbumColors(portrait);
   const title = album && view === 'albums' ? portrait?.album ?? 'Álbumes' : views[view].label;
 
+  const trackRows=useMemo(()=>items.slice(pages.start,pages.end).map((item, index) => <div className={`track-row ${item.path === playback.path ? 'current' : ''}`} key={item.path}>
+      <button className="track-play" aria-label={`Reproducir ${item.title}`} onClick={() => play(item, items)}>
+        <span className="track-index">{item.path === playback.path && !playback.paused ? <AudioLines size={16} /> : String(pages.start + index + 1).padStart(2, '0')}</span>
+        <span className="track-info">
+          {!portrait && <Artwork item={item.art ? item : albums.get(albumKey(item))?.find(track=>track.art) ?? item} />}
+          <span className="track-name"><strong>{item.title}</strong>{(item.artist || item.album) && <span>{[item.artist, item.album].filter(Boolean).join(' · ')}</span>}</span>
+        </span>
+        <span className="track-format">{item.codec || '—'}</span>
+        <time>{item.duration ? time(item.duration) : '—'}</time>
+      </button>
+      <IconButton label={`Añadir ${item.title} a la cola`} onClick={() => add(item)}><Plus size={16} /></IconButton>
+    </div>),
+    [items,pages.start,pages.end,playback.path,playback.paused,portrait,albums,view,album,crossfade]);
+
   const [idleBar,setIdleBar]=useState(false);
   const hideBar=autoTitle && !isVideo && !playback.paused && !playback.error && !playback.ended;
   useEffect(()=>{
@@ -448,6 +464,7 @@ function App() {
           <option value="light">Claro</option>
         </select>
       </label>
+      <PerformanceSettings/>
       <TrackSettings state={playback}/>
       {(['audio','sub'] as const).map(kind=><label className="setting-row" key={kind}>
         {kind==='audio'?'Audio preferido':'Subtítulos preferidos'}
@@ -583,18 +600,7 @@ function App() {
         ) : (
           <div className="track-table" aria-label="Pistas">
             <div className="track-columns"><span>#</span><span>Título</span><span className="track-format">Formato</span><span>Duración</span><span /></div>
-            {items.slice(pages.start,pages.end).map((item, index) => <div className={`track-row ${item.path === playback.path ? 'current' : ''}`} key={item.path}>
-              <button className="track-play" aria-label={`Reproducir ${item.title}`} onClick={() => play(item, items)}>
-                <span className="track-index">{item.path === playback.path && !playback.paused ? <AudioLines size={16} /> : String(pages.start + index + 1).padStart(2, '0')}</span>
-                <span className="track-info">
-                  {!portrait && <Artwork item={item.art ? item : albums.get(albumKey(item))?.find(track=>track.art) ?? item} />}
-                  <span className="track-name"><strong>{item.title}</strong>{(item.artist || item.album) && <span>{[item.artist, item.album].filter(Boolean).join(' · ')}</span>}</span>
-                </span>
-                <span className="track-format">{item.codec || '—'}</span>
-                <time>{item.duration ? time(item.duration) : '—'}</time>
-              </button>
-              <IconButton label={`Añadir ${item.title} a la cola`} onClick={() => add(item)}><Plus size={16} /></IconButton>
-            </div>)}
+            {trackRows}
             {!items.length && (library.items.length > 0 || query) && <Empty icon={Music2} title={library.scanning ? 'Buscando archivos…' : query ? 'No hay pistas que coincidan' : 'Aún no hay pistas'} />}
           </div>
         )}

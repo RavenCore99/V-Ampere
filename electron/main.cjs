@@ -1,4 +1,4 @@
-const {app,BrowserWindow,dialog,ipcMain,protocol,net,screen,nativeImage} = require('electron');
+const {app,BrowserWindow,dialog,ipcMain,protocol,net,screen,powerMonitor,nativeImage} = require('electron');
 const {join,resolve,basename,extname} = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {writeFile,readFile,stat} = require('node:fs/promises');
@@ -29,6 +29,14 @@ app.whenReady().then(()=>{
   const send = (channel,data) => { if (!web.isDestroyed()) web.send(channel,data); };
   const history = new History(app.getPath('userData'),rows=>send('history',rows));
   const player = new Player(send,history);
+  if(process.env.V_AMPERE_TEXTURE==='1'){
+    try{
+      const {transport}=require('./texture.cjs');
+      const {renderNode}=require('./performance.cjs');
+      player.texture=()=>process.env.V_AMPERE_TEXTURE==='1'
+        ?transport(web,process.env.AMP_RENDER_NODE || renderNode(player.policy?.env)):undefined;
+    }catch(e){console.warn('Texture backend unavailable:',e.message)}
+  }
   const report = error=>player.update({error});
   const library = new Library(app,data=>{
     send('library',data);
@@ -56,6 +64,28 @@ app.whenReady().then(()=>{
       return handler(...args);
     });
   }
+  const {Policy,detect}=require('./performance.cjs');
+  const policy=player.policy=new Policy(app.getPath('userData'));
+  let version=0;
+  async function refresh(){
+    const id=++version;
+    policy.env=null;
+    const env=await detect(app,screen.getDisplayMatching(win.getBounds()),powerMonitor.isOnBatteryPower()).catch(()=>null);
+    if(id===version)policy.env=env;
+  }
+  void refresh();
+  for(const event of ['resume','on-ac','on-battery'])powerMonitor.on(event,refresh);
+  screen.on('display-metrics-changed',refresh);
+  win.on('moved',refresh);
+  win.on('minimize',()=>player.visibility(true));
+  win.on('restore',()=>player.visibility(false));
+  handle('performance',async action=>{
+    policy.configure(action);
+    if(action==='reset')await refresh();
+    const frame=player.latestFrame;
+    return {mode:policy.mode,env:policy.env,route:player.child?player.route:null,
+      canvas:frame?[frame.width,frame.height]:null,stats:player.state.stats};
+  });
   const exporter = createExporter(state=>send('export-state',state));
   const sources = new Set();
   let destination;
@@ -144,10 +174,17 @@ app.whenReady().then(()=>{
     return {ok:true};
   });
   let savingFrame = false;
-  handle('save-frame',async()=>{
+  handle('save-frame',async capture=>{
     if (savingFrame) return {ok:false};
-    const frame = player.latestFrame;
-    if (!frame) return {ok:false,error:'Todavía no hay un fotograma de video para guardar.'};
+    const latest=player.latestFrame;
+    if(!latest)return {ok:false,error:'Todavía no hay un fotograma de video para guardar.'};
+    const {width,height}=latest;
+    if(latest.texture && (capture?.generation!==latest.generation ||
+        capture.width!==width || capture.height!==height ||
+        !(capture.rgba instanceof Uint8Array) || capture.rgba.length!==width*height*4))
+      return {ok:false,error:'La imagen ha cambiado. Repite la captura.'};
+    // Snapshot before the dialog. A subsequent frame may reuse the same storage.
+    const bgra=Buffer.from(latest.texture?capture.rgba:latest.rgba);
     savingFrame = true;
     try {
       const stamp = new Date().toISOString().replace(/[:.]/g,'-');
@@ -157,11 +194,10 @@ app.whenReady().then(()=>{
         filters:[{name:'Imagen PNG',extensions:['png']}],
       });
       if (result.canceled || !result.filePath) return {ok:false};
-      const {width,height,rgba} = frame;
-      const bgra = Buffer.from(rgba);
-      for (let i=0;i<bgra.length;i+=4) {
-        bgra[i] = rgba[i+2];
-        bgra[i+2] = rgba[i];
+      for(let i=0;i<bgra.length;i+=4){
+        const r=bgra[i];
+        bgra[i]=bgra[i+2];
+        bgra[i+2]=r;
       }
       const image = nativeImage.createFromBitmap(bgra,{width,height});
       await writeFile(result.filePath,image.toPNG());
@@ -206,6 +242,9 @@ app.whenReady().then(()=>{
     const queue = Array.isArray(options?.queue) && options.queue.includes(path)
       ? options.queue.filter(p=>library.items.has(p) || history.entries.some(row=>row.queue.includes(p))) : [];
     player.play(item,{resume:options?.resume===true,queue,crossfade:options?.crossfade});
+  });
+  on('texture-error',generation=>{
+    if(player.generation===generation)player.failTexture?.();
   });
   on('control',(name,value)=>{
     if (name==='stop') playRequest++;

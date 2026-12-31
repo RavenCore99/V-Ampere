@@ -88,6 +88,7 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
 
   // Sample the actual video where it overlaps the title, the halo elsewhere.
   const points: {frame:number; halo:number}[]=[];
+  let sampleWidth=video.width,sampleHeight=video.height;
   let latest:Uint8Array|undefined;
   const mixed = new Float32Array(perimeter * 3);
   function project() {
@@ -132,7 +133,7 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
         const py=title.top-area.top+title.height*(Math.floor(i/8)+.5)/3;
         const u=(px-cx+w)/(2*w), v=(py-cy+h)/(2*h);
         const frame=u>=0 && u<1 && v>=0 && v<1
-          ? 4*(Math.floor(v*video.height)*video.width+Math.floor(u*video.width)) : -1;
+          ? 4*(Math.floor(v*sampleHeight)*sampleWidth+Math.floor(u*sampleWidth)) : -1;
         const halo=4*(Math.floor(py*rows/area.height)*cols+Math.floor(px*cols/area.width));
         points.push({frame,halo});
       }
@@ -165,10 +166,13 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
   observer.observe(video);
   observer.observe(heading.querySelector('h1')!);
   return {
-    frame(rgba: Uint8Array, resized: boolean) {
+    frame(rgba: Uint8Array, resized: boolean,width=video.width,height=video.height) {
+      resized ||= width!==sampleWidth || height!==sampleHeight;
+      sampleWidth=width;
+      sampleHeight=height;
       const now = performance.now();
       if (resized) { latest = undefined; resize(); }
-      const scene=sceneLight(video.width,video.height,rgba);
+      const scene=sceneLight(width,height,rgba);
       const cut=Math.abs(scene-luminance)>.22;
       if (!resized && !cut && now < next) return;
       luminance=scene;
@@ -176,7 +180,7 @@ export function ambientLight(surface: HTMLCanvasElement, video: HTMLCanvasElemen
       const interval = 1000 / 30;
       next = cut || now - next >= interval ? now + interval : next + interval;
       latest=rgba;
-      const current = sample(video.width, video.height, rgba, history[cursor]);
+      const current = sample(width, height, rgba, history[cursor]);
       cursor = (cursor+1)%history.length;
       let change=0;
       for(let i=0;i<current.length;i+=3){

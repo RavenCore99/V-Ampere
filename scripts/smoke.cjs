@@ -170,6 +170,14 @@ app.once('browser-window-created',(_,win)=>{
         await wait(transform+'==="none"');
       }
       await click('Ajustes');
+      await wait('document.querySelector(".performance-settings select")');
+      await js('document.querySelector(".performance-settings summary").click()');
+      for(const mode of ['compat','auto']){
+        await js(`{const el=document.querySelector('.performance-settings select'); el.value='${mode}'; el.dispatchEvent(new Event('change',{bubbles:true}))}`);
+        await wait(`document.querySelector(".performance-settings select").value==='${mode}'`);
+        assert.equal(await js('amp.performance().then(info=>info.mode)'),mode);
+      }
+      await js('document.querySelector(".performance-settings button").click();document.querySelector(".performance-settings summary").click()');
       const selectSetting=(index,value)=>js(`{
         const field=document.querySelector(${index}?'[aria-label="Diseño del reproductor"]':'.appearance-panel select');
         field.value='${value}';field.dispatchEvent(new Event('change',{bubbles:true}));

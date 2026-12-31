@@ -4,6 +4,7 @@
 #include <mpv/render.h>
 #include <algorithm>
 #include <atomic>
+#include <sys/eventfd.h>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -15,7 +16,10 @@
 #include <vector>
 
 static std::atomic<bool> redraw{false};
-static void notify(void*) { redraw = true; }
+static void wake(void* ctx) {
+    while (eventfd_write(*static_cast<int*>(ctx), 1) < 0 && errno == EINTR) {}
+}
+static void notify(void* ctx) { redraw = true; wake(ctx); }
 
 static bool send_all(const void* data, size_t size) {
     auto p = static_cast<const char*>(data);
@@ -28,6 +32,10 @@ static bool send_all(const void* data, size_t size) {
     }
     return true;
 }
+
+#ifdef AMP_TEXTURE
+#include "texture.hpp"
+#endif
 
 static double number(mpv_handle* mp, const char* key) {
     double value = 0;
@@ -75,7 +83,7 @@ int main(int argc, char** argv) {
     mpv_set_option_string(mp, "load-scripts", "no");
     mpv_set_option_string(mp, "terminal", "no");
     mpv_set_option_string(mp, "vo", "libmpv");
-    mpv_set_option_string(mp, "hwdec", "auto-safe");
+    mpv_set_option_string(mp, "hwdec", std::getenv("V_AMPERE_SOFTWARE") ? "no" : "auto-safe");
     mpv_set_option_string(mp, "audio-display", "no");
     if (network) {
         if (mpv_set_option_string(mp, "access-references", "no") < 0 ||
@@ -92,16 +100,36 @@ int main(int argc, char** argv) {
     }
     if (mpv_initialize(mp) < 0) return 3;
     mpv_render_context* renderer = nullptr;
+#ifdef AMP_TEXTURE
+    Texture texture;
+    const char* device=std::getenv("AMP_RENDER_NODE");
+    if(!device || !texture.init(device))return 10;
+    mpv_opengl_init_params gl{Texture::proc,nullptr};
+    mpv_render_param init[] = {
+        {MPV_RENDER_PARAM_API_TYPE,const_cast<char*>(MPV_RENDER_API_TYPE_OPENGL)},
+        {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS,&gl},{}
+    };
+#else
     mpv_render_param init[] = {
         {MPV_RENDER_PARAM_API_TYPE, const_cast<char*>(MPV_RENDER_API_TYPE_SW)}, {}
     };
+#endif
     if (mpv_render_context_create(&renderer, mp, init) < 0) return 4;
-    mpv_render_context_set_update_callback(renderer, notify, nullptr);
+    int events = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    if (events < 0) return 9;
+    mpv_set_wakeup_callback(mp, wake, &events);
+    mpv_render_context_set_update_callback(renderer, notify, &events);
+    const bool trace = std::getenv("V_AMPERE_TRACE") != nullptr;
+    int64_t renderUs = 0, alphaUs = 0, sendUs = 0, sent = 0;
+    bool hidden = false;
+    std::string lastDecoder;
     const char* load[] = {"loadfile", argv[1], nullptr};
     if (mpv_command_async(mp, 0, load) < 0) return 5;
     std::cout.precision(15);
     std::string pending, seek_target;
-    std::vector<uint8_t> pixels;
+#ifndef AMP_TEXTURE
+    std::vector<uint32_t> pixels;
+#endif
     int size[2] = {};
     bool ready = false, credit = true, dirty = false, running = true;
     int64_t next = 0;
@@ -124,12 +152,24 @@ int main(int argc, char** argv) {
         if (width == size[0] && height == size[1]) return;
         size[0] = width;
         size[1] = height;
-        pixels.resize(width*height*4);
+#ifndef AMP_TEXTURE
+        pixels.resize(width*height);
+#endif
         dirty = true; // Repaint even when paused, subject to the same frame credit.
     };
     while (running) {
-        pollfd input{STDIN_FILENO, POLLIN, 0};
-        if (poll(&input, 1, 5) > 0) {
+        pollfd input[] = {{STDIN_FILENO, POLLIN, 0}, {events, POLLIN, 0}};
+        int timeout = ready ? int(std::max<int64_t>(0, next - mpv_get_time_us(mp) + 999)/1000) : -1;
+        if (lastFade) timeout = 5;
+        if (poll(input, 2, timeout) < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (input[1].revents) {
+            eventfd_t value;
+            eventfd_read(events, &value);
+        }
+        if (input[0].revents) {
             char buf[4096];
             auto n = read(0, buf, sizeof buf);
             if (n <= 0) break;
@@ -139,6 +179,11 @@ int main(int argc, char** argv) {
                 auto cmd = pending.substr(0, end);
                 pending.erase(0, end + 1);
                 if (cmd == "ack") { credit = true; continue; }
+                else if (cmd == "hide" || cmd == "show") {
+                    hidden = cmd == "hide";
+                    if (!hidden) dirty = true;
+                    continue;
+                }
                 else if (cmd.starts_with("viewport ")) {
                     int w, h;
                     if (std::sscanf(cmd.c_str(), "viewport %d %d", &w, &h) == 2 &&
@@ -242,7 +287,20 @@ int main(int argc, char** argv) {
         }
         if (redraw.exchange(false) && (mpv_render_context_update(renderer) & MPV_RENDER_UPDATE_FRAME))
             dirty = true;
-        if (dirty && credit && !pixels.empty()) {
+        if (dirty && hidden) {
+            int skip = 1;
+            mpv_render_param params[] = {{MPV_RENDER_PARAM_SKIP_RENDERING, &skip}, {}};
+            if (mpv_render_context_render(renderer, params) < 0) return 6;
+            dirty = false;
+        }
+        if (dirty && credit && size[0]>0) {
+            auto start = trace ? mpv_get_time_us(mp) : 0;
+#ifdef AMP_TEXTURE
+            if(!texture.draw(renderer,size))return 11;
+            auto rendered=trace ? mpv_get_time_us(mp) : 0;
+            auto opaque=rendered;
+            if(!texture.publish())return 12;
+#else
             size_t stride = size[0]*4;
             mpv_render_param params[] = {
                 {MPV_RENDER_PARAM_SW_SIZE, size},
@@ -251,11 +309,31 @@ int main(int argc, char** argv) {
                 {MPV_RENDER_PARAM_SW_POINTER, pixels.data()}, {}
             };
             if (mpv_render_context_render(renderer, params) < 0) return 6;
-            for (size_t i = 3; i < pixels.size(); i += 4) pixels[i] = 255;
-            if (!send_all(size, sizeof size) || !send_all(pixels.data(), pixels.size())) break;
+            auto rendered = trace ? mpv_get_time_us(mp) : 0;
+            // rgb0 has unspecified padding. Force opacity in whole words for vectorization.
+            constexpr uint32_t mask = __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ ? 0xff000000u : 0xffu;
+            for (auto& pixel : pixels) pixel |= mask;
+            auto opaque = trace ? mpv_get_time_us(mp) : 0;
+            if (!send_all(size, sizeof size) || !send_all(pixels.data(), pixels.size()*4)) break;
+#endif
+            if (trace) {
+                renderUs += rendered-start;
+                alphaUs += opaque-rendered;
+                sendUs += mpv_get_time_us(mp)-opaque;
+                ++sent;
+            }
             credit = dirty = false;
         }
         if (ready && mpv_get_time_us(mp) >= next) {
+            if (size[0]>0) {
+                char* raw = mpv_get_property_string(mp, "hwdec-current");
+                std::string decoder = raw ? raw : "unknown";
+                mpv_free(raw);
+                if (decoder != lastDecoder) {
+                    lastDecoder = decoder;
+                    std::cout << "decoder " << decoder << std::endl;
+                }
+            }
             int paused = 0, mute = 0;
             mpv_get_property(mp, "pause", MPV_FORMAT_FLAG, &paused);
             mpv_get_property(mp, "mute", MPV_FORMAT_FLAG, &mute);
@@ -267,10 +345,14 @@ int main(int argc, char** argv) {
                       << ' ' << number(mp, "audio-delay") << ' ' << number(mp, "sub-delay")
                       << ' ' << number(mp, "audio-params/samplerate") << ' ' << number(mp, "audio-params/channel-count")
                       << ' ' << number(mp, "audio-bitrate") << ' ' << number(mp, "video-bitrate")
-                      << ' ' << number(mp, "container-fps") << ' ' << number(mp, "frame-drop-count") << std::endl;
+                      << ' ' << number(mp, "container-fps") << ' ' << number(mp, "frame-drop-count");
+            if (trace) std::cout << ' ' << renderUs << ' ' << alphaUs << ' ' << sendUs << ' ' << sent
+                                 << ' ' << number(mp,"decoder-frame-drop-count");
+            std::cout << std::endl;
             next = mpv_get_time_us(mp) + 120000;
         }
     }
     mpv_render_context_free(renderer);
     mpv_terminate_destroy(mp);
+    close(events);
 }

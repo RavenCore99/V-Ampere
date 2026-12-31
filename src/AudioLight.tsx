@@ -125,7 +125,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
           scope.paint(levels,gain,phase);
           spectrum.style.opacity=state.path && !state.ended ? '1' : String(gain);
         }
-        layers.forEach((layer,i)=>{
+        if(!mesh.current?.hidden)layers.forEach((layer,i)=>{
           const pulse=gain*(energy*.25+levels[i%3]*.17);
           layer.style.transform='translate('+12*Math.cos(phase*.38+i)+'%,'+10*Math.sin(phase*.46+i)+'%) scale('+(1+pulse)+')';
         });
@@ -137,6 +137,8 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       }
       frame=requestAnimationFrame(animate);
     }
+    const visibility=()=>{if(document.hidden)reset()};
+    document.addEventListener('visibilitychange',visibility);
     const offSeek=desktop.onSeeking(()=>{
       reset();
       if (state.path && !state.paused && !state.ended && !state.muted && state.volume && !state.error)
@@ -194,7 +196,7 @@ export function AudioLight({path,art}:{path?:string;art?:string}) {
       source.start(Math.max(ctx.currentTime,start),Math.max(0,ctx.currentTime-start));
       if (!frame) frame=requestAnimationFrame(animate);
     });
-    return ()=>{ offSeek(); offState(); offPCM(); reset(); void ctx?.close(); };
+    return ()=>{ document.removeEventListener("visibilitychange",visibility); offSeek(); offState(); offPCM(); reset(); void ctx?.close(); };
   },[]);
   return <div className="mesh" ref={mesh} aria-hidden="true" hidden={!path}>
     {colors.map((color,i)=><i key={i} data-color={color} style={{backgroundImage:'radial-gradient(ellipse closest-side,var(--cover-'+i+'), transparent)'}} />)}

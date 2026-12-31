@@ -1,4 +1,36 @@
 const {contextBridge, ipcRenderer, webUtils} = require('electron');
+let onTexture,textureGeneration=0,drawnGeneration=0;
+ipcRenderer.on('texture-generation',(_,generation)=>{
+  textureGeneration=generation;
+  drawnGeneration=0;
+});
+require('electron').sharedTexture?.setSharedTextureReceiver(async ({importedSharedTexture},data)=>{
+  let frame;
+  try{
+    frame=importedSharedTexture.getVideoFrame();
+    if(data.generation!==textureGeneration || !onTexture)return;
+    const canvas=document.getElementById('video-frame');
+    if(!canvas)return;
+    const start=performance.now();
+    const bitmap=await createImageBitmap(frame);
+    let resized=false;
+    try{
+      if(data.generation!==textureGeneration || !onTexture)return;
+      resized=canvas.width!==data.width || canvas.height!==data.height;
+      if(canvas.width!==data.width)canvas.width=data.width;
+      if(canvas.height!==data.height)canvas.height=data.height;
+      canvas.getContext('2d',{alpha:false}).drawImage(bitmap,0,0);
+      drawnGeneration=data.generation;
+    }finally{bitmap.close()}
+    if(data.benchmark)canvas.dispatchEvent(new CustomEvent('amp-draw',{detail:JSON.stringify([start,performance.now()-start,data.rgba[384],data.rgba.byteLength])}));
+    onTexture({...data,texture:true,resized});
+  }catch{
+    ipcRenderer.send('texture-error',data.generation);
+  }finally{
+    frame?.close();
+    importedSharedTexture.release();
+  }
+});
 function listen(channel, fn) {
   const listener = (_, data) => {
     try { fn(data); }
@@ -10,6 +42,7 @@ function listen(channel, fn) {
   return () => ipcRenderer.removeListener(channel,listener);
 }
 contextBridge.exposeInMainWorld('amp',{
+  performance:action=>ipcRenderer.invoke("performance",action),
   viewport:(w,h)=>ipcRenderer.send('viewport',w,h),
   preview:(path,seconds)=>ipcRenderer.invoke('preview',path,seconds),
   pictures:(path,add)=>ipcRenderer.invoke('pictures:list',path,add),
@@ -30,7 +63,13 @@ contextBridge.exposeInMainWorld('amp',{
   ready:()=>ipcRenderer.send('ready'),
   open:folder=>ipcRenderer.send('open',folder),
   openNetwork:url=>ipcRenderer.invoke('open-network',url),
-  saveFrame:()=>ipcRenderer.invoke('save-frame'),
+  saveFrame:()=>{
+    if(!drawnGeneration)return ipcRenderer.invoke('save-frame');
+    const canvas=document.getElementById('video-frame');
+    const {width,height}=canvas;
+    const pixels=canvas.getContext('2d').getImageData(0,0,width,height);
+    return ipcRenderer.invoke('save-frame',{generation:drawnGeneration,width,height,rgba:new Uint8Array(pixels.data.buffer)});
+  },
   action:name=>ipcRenderer.send('action',name),
   drop:files=>ipcRenderer.send('drop',Array.from(files,file=>webUtils.getPathForFile(file))),
   removeFolder:path=>ipcRenderer.send('remove-folder',path),
@@ -42,5 +81,9 @@ contextBridge.exposeInMainWorld('amp',{
   control:(name,value)=>ipcRenderer.send('control',name,value),
   onLibrary:fn=>listen('library',fn),
   onState:fn=>listen('state',fn),
-  onFrame:fn=>listen('frame',fn),
+  onFrame:fn=>{
+    onTexture=fn;
+    const off=listen('frame',fn);
+    return ()=>{onTexture=undefined;off()};
+  },
 });

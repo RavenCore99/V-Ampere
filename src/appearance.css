@@ -418,3 +418,7 @@
 .track-settings { min-inline-size:0; margin:8px 0; border:var(--edge); border-radius:var(--skin-radius); }
 .track-settings input { min-width:0; flex:1; }
 .track-settings output { font-variant-numeric:tabular-nums; min-width:9ch; text-align:right; }
+
+.performance-settings details { font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.performance-settings summary { cursor: pointer; padding-block: 6px; }
+.performance-settings p { margin: 6px 0; }

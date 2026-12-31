@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs from the active release with a temporary library and profile.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+case "${1:-quick}" in
+  quick) export AMP_WARMUP=3 AMP_SECONDS=8 AMP_REPEATS=3 ;;
+  full) export AMP_WARMUP=30 AMP_SECONDS=120 AMP_REPEATS=3 ;;
+  *) echo 'Usage: bash scripts/check-performance.sh [quick|full]' >&2; exit 2 ;;
+esac
+if [[ ! -x node_modules/.v-ampere/player-gl || ! -s node_modules/.v-ampere/descriptor.node ]]; then
+  echo 'Instala la versión de prueba con V_AMPERE_TEXTURE=1.' >&2
+  exit 1
+fi
+reports=${XDG_STATE_HOME:-$HOME/.local/state}/v-ampere
+mkdir -p "$reports"
+report=$(mktemp -d "$reports/performance.XXXXXXXX")
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+export TMPDIR="$scratch" AMP_COMPARE=1 AMP_WINDOWED=1 AMP_CLIP=1080-60 V_AMPERE_VIDEO=1080
+unset AMP_FIXTURE_DIR AMP_FIRST_RUN AMP_RENDER_NODE V_AMPERE_TRACE ELECTRON_RUN_AS_NODE
+export AMP_REPORT_DIR="$report"
+if [[ -f ../revision ]]; then cp ../revision "$report/revision"; fi
+echo "Informe local en $report"
+echo 'Mantén la ventana visible y sin cambiar de tamaño hasta que termine la prueba.'
+node_modules/electron/dist/electron scripts/benchmark.cjs >"$report/benchmark.log" 2>&1 || {
+  tail -12 "$report/benchmark.log" >&2
+  echo 'Prueba incompleta. Consulta benchmark.log en la carpeta del informe.' >&2
+  exit 1
+}
+node scripts/texture-report.cjs "$report/results.jsonl" 2>&1 | tee "$report/summary.txt"

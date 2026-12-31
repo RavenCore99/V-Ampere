@@ -31,6 +31,7 @@ async function probe(path, cache) {
   const item = {path, container:format.format_long_name, size:Number(format.size)||0, hasAudio:streams.some(s=>s.codec_type==='audio'), kind: video ? 'video' : 'audio', title:tags.title || basename(path,extname(path)),
     disc:parseInt(tags.disc,10)||1, track:parseInt(tags.track,10)||0,
     artist:tags.artist || '', album:tags.album || '', duration:Number(format.duration) || 0,
+    profile:video?.profile,pixelFormat:video?.pix_fmt,rate:video?.avg_frame_rate,
     codec:stream.codec_name || '', width:video?.width || 0, height:video?.height || 0};
   if (video || streams.some(s=>s.disposition?.attached_pic)) {
     const stat = await fs.promises.stat(path);

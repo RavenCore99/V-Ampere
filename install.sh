@@ -14,13 +14,14 @@ cleanup() {
   if (( animated )); then printf '\r\033[K\033[?25h%s' "$reset"; fi
   if [[ -n $release && $complete == 0 ]]; then
     rm -rf -- "$release"
-    rm -f -- "$base/current.new.$$"
+    rm -f -- "$base/current.new.$$" "$base/previous.new.$$"
   fi
 }
 
 # Only completed stages fill the bar. The light moving across it is activity.
 frame() {
   local tick=$1 label=$2 i bar='' ink pulse='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+  if [[ $label == "Verify runtime" ]]; then pulse=⢀⡀⠄⠂⠁⠈⠐⠠⢀⣀; fi
   local symbol=${pulse:tick%10:1}
   if (( step == total )); then symbol=▶; fi
   local colors=(81 80 79 78 117 111 105 141 177 207)
@@ -32,7 +33,8 @@ frame() {
     esac
     printf -v bar '%s\033[38;5;%sm━' "$bar" "$ink"
   done
-  printf '\r\033[K  %s%s  %s%s %3d%%  %s' "$mint" "$symbol" "$bar" "$reset" "$((step*100/total))" "$label"
+  local highlight=$(( 245 + (tick%16<=8 ? tick%16 : 16-tick%16) ))
+  printf '\r\033[K  %s%s  %s%s %3d%%  \033[38;5;%sm%s%s' "$mint" "$symbol" "$bar" "$reset" "$((step*100/total))" "$highlight" "$label" "$reset"
 }
 stage() {
   local label=$1 tick=0 pid
@@ -52,9 +54,27 @@ stage() {
   if (( animated )); then printf '  %s✓%s  %s\n' "$mint" "$reset" "$label"; fi
 }
 
+banner() {
+  if (( animated )); then
+    local row n=0
+    local colors=(81 80 117 141 177 207)
+    while IFS= read -r row; do
+      printf '  \033[38;5;%sm%s%s\n' "${colors[n++]}" "$row" "$reset"
+    done <<'LOGO'
+ __     __       _    __  __ ____  _____ ____  _____
+ \ \   / /      / \  |  \/  |  _ \| ____|  _ \| ____|
+  \ \ / /_____ / _ \ | |\/| | |_) |  _| | |_) |  _|
+   \ V /_____/ ___ \| |  | |  __/| |___|  _ <| |___
+    \_/     /_/   \_\_|  |_|_|   |_____|_| \_\_____|
+LOGO
+  fi
+  printf '\n  %s▂▅▇▃%s▆▂  V-AMPERE%s   /   CachyOS\n\n' "$mint" "$violet" "$reset"
+}
+
 dependencies() {
   local packages=(gcc pkgconf mpv ffmpeg xdg-user-dirs desktop-file-utils gtk3 nss alsa-lib libxss mesa libcups)
   packages+=('nodejs>=22.12' npm)
+  if [[ ${V_AMPERE_TEXTURE:-0} == 1 ]]; then packages+=(libepoxy); fi
   if [[ $mode != --local ]]; then packages+=(curl tar gzip); fi
   if [[ $mode == remote ]]; then packages+=(git); fi
   local missing status=0
@@ -85,6 +105,10 @@ copy_runtime() {
   local dest=$release/source
   mkdir -p "$dest"/{assets/brand,node_modules/electron}
   cp -a dist electron package.json "$dest/"
+  if [[ ${V_AMPERE_TEXTURE:-0} == 1 ]]; then
+    mkdir -p "$dest/scripts"
+    cp scripts/{check-performance.sh,benchmark.cjs,metrics.cjs,texture-report.cjs} "$dest/scripts/"
+  fi
   cp assets/brand/logo.png "$dest/assets/brand/"
   cp -a node_modules/{chokidar,readdirp,.v-ampere} "$dest/node_modules/"
   cp -a node_modules/electron/dist "$dest/node_modules/electron/"
@@ -95,6 +119,15 @@ verify() {
   test -s dist/index.html
   test -s assets/brand/logo.png
   ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron -e 'require("chokidar")'
+  if [[ ${V_AMPERE_TEXTURE:-0} == 1 ]]; then
+    test -x node_modules/.v-ampere/player-gl
+    test -s node_modules/.v-ampere/descriptor.node
+    ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron -e 'require("./node_modules/.v-ampere/descriptor.node")'
+    for file in scripts/{check-performance.sh,benchmark.cjs,metrics.cjs,texture-report.cjs}; do
+      test -s "$file"
+    done
+    touch .texture-enabled
+  fi
 }
 install_app() {
   case $mode in
@@ -111,7 +144,8 @@ install_app() {
     animated=1
     mint=$'\033[38;5;80m' violet=$'\033[38;5;141m' reset=$'\033[0m'
   fi
-  printf '\n  %s▂▅▇▃%s▆▂  V-AMPERE%s   /   CachyOS\n\n' "$mint" "$violet" "$reset"
+  banner
+  if [[ -L $base/current ]]; then printf '  ↻  Update current installation\n'; fi
   dependencies
   mkdir -p "$base/releases" "$bin" "$apps"
   release=$(mktemp -d "$base/releases/release.XXXXXXXX")
@@ -140,6 +174,7 @@ install_app() {
     printf '  ▶  100%%  V-Ampere  ·  Ready\n'
   fi
   if [[ -s $release/revision ]]; then printf '  V1  %s\n' "$(cat "$release/revision")"; fi
+  if [[ -f $release/source/.texture-enabled ]]; then printf '  EGL / DMA-BUF  ·  Experimental mode enabled\n'; fi
   printf '  Open from Applications or %s/v-ampere\n\n' "$bin"
 }
 
@@ -147,6 +182,9 @@ register() {
 cat > "$bin/v-ampere" <<LAUNCHER
 #!/usr/bin/env bash
 source_dir=$(printf '%q' "$base/current")
+if [[ -f "\$source_dir/.texture-enabled" ]]; then
+  export V_AMPERE_TEXTURE=\${V_AMPERE_TEXTURE:-1}
+fi
 exec "\$source_dir/node_modules/electron/dist/electron" "\$source_dir" "\$@"
 LAUNCHER
 chmod +x "$bin/v-ampere"
@@ -166,6 +204,10 @@ Categories=AudioVideo;Player;
 DESKTOP
 command -v update-desktop-database >/dev/null && update-desktop-database "$apps" || true
 # The symlink replacement is atomic on the same filesystem.
+if [[ -L $base/current && -d $base/current ]]; then
+  ln -s "$(readlink -f "$base/current")" "$base/previous.new.$$"
+  mv -Tf "$base/previous.new.$$" "$base/previous"
+fi
 ln -s "$release/source" "$base/current.new.$$"
 mv -Tf "$base/current.new.$$" "$base/current"
 complete=1

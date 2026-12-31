@@ -54,6 +54,7 @@ export interface Playback {
 }
 
 interface Frame {
+  texture?:boolean; resized?:boolean;
   width: number;
   height: number;
   rgba: Uint8Array;
@@ -61,7 +62,16 @@ interface Frame {
 
 export type PictureFolder={roots:string[];path:string;parent?:string;entries:{name:string;path?:string;id?:string}[]};
 export type Photo = {name:string; bytes:Uint8Array};
+export interface Diagnostics {
+  mode:string;
+  env?:{cpu:string;session:string;screen:{width:number;height:number};scale:number;
+    devices:{id:string;driver:string;version:string}[];composition:string;adapter:string};
+  route?:{renderNode?:string;transport?:string;reason:string;software:boolean;decoder:string;source:number[];codec:string;profile:string;pixelFormat:string};
+  canvas?:number[];
+  stats?:Playback['stats'];
+}
 interface Desktop {
+  performance(action?:string):Promise<Diagnostics>;
   viewport(width:number,height:number):void;
   preview(path:string,seconds:number):Promise<string|undefined>;
   pictures(path?:string,add?:boolean):Promise<PictureFolder|null>;
